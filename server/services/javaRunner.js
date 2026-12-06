@@ -10,24 +10,45 @@ const execFileAsync = promisify(execFile);
 const JSON_START = '__STREAM_HARNESS_JSON_START__';
 const JSON_END = '__STREAM_HARNESS_JSON_END__';
 
+const CODAPI_URL = process.env.CODAPI_URL || 'https://api.codapi.org/v1/exec';
+const WANDBOX_URL = process.env.WANDBOX_URL || 'https://wandbox.org/api/compile.json';
+
 let cachedToolchain = null;
+let probedLocal = false;
 
 /**
- * Resolve a working javac + java toolchain across JAVA_HOME, PATH, Homebrew, and macOS JVM dirs.
+ * Resolve a working local javac + java toolchain across JAVA_HOME, PATH, Homebrew, and macOS JVM dirs.
+ * Returns null if no local JDK exists (e.g., on Vercel Serverless).
  */
 export async function resolveJavaToolchain() {
-  if (cachedToolchain) return cachedToolchain;
+  if (process.env.JAVA_RUNNER_MODE === 'remote') {
+    return {
+      mode: 'remote',
+      javacPath: null,
+      javaPath: null,
+      version: 'OpenJDK 25 (Cloud)',
+    };
+  }
 
+  if (probedLocal && cachedToolchain) return cachedToolchain;
+  if (probedLocal && !cachedToolchain) {
+    return {
+      mode: 'remote',
+      javacPath: null,
+      javaPath: null,
+      version: 'OpenJDK 25 (Cloud)',
+    };
+  }
+
+  probedLocal = true;
   const candidates = [];
 
   if (process.env.JAVA_HOME) {
     candidates.push(path.join(process.env.JAVA_HOME, 'bin'));
   }
 
-  // Standard PATH lookup
   candidates.push('');
 
-  // Common Homebrew & macOS/Linux JDK locations
   const extraDirs = [
     '/opt/homebrew/opt/openjdk@21/bin',
     '/opt/homebrew/opt/openjdk/bin',
@@ -40,7 +61,6 @@ export async function resolveJavaToolchain() {
     '/usr/lib/jvm/default-java/bin',
   ];
 
-  // Dynamically scan macOS /Library/Java/JavaVirtualMachines if present
   try {
     const jvmRoot = '/Library/Java/JavaVirtualMachines';
     if (fs.existsSync(jvmRoot)) {
@@ -66,7 +86,7 @@ export async function resolveJavaToolchain() {
       const { stdout, stderr } = await execFileAsync(javacPath, ['-version'], { timeout: 4000 });
       const versionStr = (stdout || stderr || '').trim();
       if (versionStr) {
-        cachedToolchain = { javacPath, javaPath, version: versionStr };
+        cachedToolchain = { mode: 'local', javacPath, javaPath, version: versionStr };
         return cachedToolchain;
       }
     } catch {
@@ -74,9 +94,12 @@ export async function resolveJavaToolchain() {
     }
   }
 
-  throw new Error(
-    'JDK not found. Install JDK 21+ (e.g., `brew install openjdk@21`) or set JAVA_HOME.'
-  );
+  return {
+    mode: 'remote',
+    javacPath: null,
+    javaPath: null,
+    version: 'OpenJDK 25 (Cloud)',
+  };
 }
 
 /**
@@ -91,14 +114,12 @@ function stripJavaCommentsAndStrings(code) {
     const ch = code[i];
     const next = code[i + 1];
 
-    // Single-line comment
     if (ch === '/' && next === '/') {
       i += 2;
       while (i < n && code[i] !== '\n') i++;
       continue;
     }
 
-    // Multi-line comment
     if (ch === '/' && next === '*') {
       i += 2;
       while (i < n && !(code[i] === '*' && code[i + 1] === '/')) {
@@ -109,7 +130,6 @@ function stripJavaCommentsAndStrings(code) {
       continue;
     }
 
-    // Text block """..."""
     if (ch === '"' && next === '"' && code[i + 2] === '"') {
       i += 3;
       while (i < n && !(code[i] === '"' && code[i + 1] === '"' && code[i + 2] === '"')) {
@@ -120,7 +140,6 @@ function stripJavaCommentsAndStrings(code) {
       continue;
     }
 
-    // Double-quoted string literal
     if (ch === '"') {
       i++;
       while (i < n && code[i] !== '"') {
@@ -135,7 +154,6 @@ function stripJavaCommentsAndStrings(code) {
       continue;
     }
 
-    // Char literal
     if (ch === "'") {
       i++;
       while (i < n && code[i] !== "'") {
@@ -157,7 +175,7 @@ function stripJavaCommentsAndStrings(code) {
 }
 
 /**
- * Stream-Only Gate: Reject imperative `for (`, `while (`, or `do {` loops before invoking javac.
+ * Stream-Only Gate: Reject imperative `for (`, `while (`, or `do {` loops before compiling.
  */
 export function checkStreamOnlyGate(userCode) {
   const sanitized = stripJavaCommentsAndStrings(userCode || '');
@@ -278,9 +296,6 @@ function toJavaExpression(value, paramType) {
   }
 }
 
-/**
- * Parse ad-hoc user JSON input into a test case matching the problem's paramTypes.
- */
 export function buildCustomTestCase(customInputRaw, customExpectedRaw, harnessConfig) {
   let parsed;
   try {
@@ -302,7 +317,6 @@ export function buildCustomTestCase(customInputRaw, customExpectedRaw, harnessCo
     args = parsed;
   }
 
-  // Validate Java codegen eagerly so invalid shapes return a clean error
   args.forEach((arg, idx) => toJavaExpression(arg, paramTypes[idx]));
 
   const hasExpected = typeof customExpectedRaw === 'string' && customExpectedRaw.trim().length > 0;
@@ -350,7 +364,7 @@ function buildModelsSource(setupCode) {
   ].join('\n');
 }
 
-function buildTestHarnessSource(harnessConfig, testCases) {
+function buildTestHarnessBody(harnessConfig, testCases, mainClassName = 'TestHarness') {
   const { methodName, paramTypes, orderSensitive = true } = harnessConfig;
 
   const caseBlocks = testCases
@@ -402,11 +416,7 @@ function buildTestHarnessSource(harnessConfig, testCases) {
     })
     .join('\n');
 
-  return `import java.io.*;
-import java.util.*;
-import java.util.stream.*;
-
-public class TestHarness {
+  return `public class ${mainClassName} {
     private static String toCanonicalString(Object val, boolean orderSensitive) {
         if (val == null) return "null";
         if (val instanceof Optional<?> opt) {
@@ -482,33 +492,90 @@ public class TestHarness {
         System.out.println(json.toString());
         System.out.println("${JSON_END}");
     }
+}`;
 }
+
+function buildTestHarnessSource(harnessConfig, testCases) {
+  return `import java.io.*;
+import java.util.*;
+import java.util.stream.*;
+
+${buildTestHarnessBody(harnessConfig, testCases, 'TestHarness')}
 `;
+}
+
+/**
+ * Single-file Java bundle for remote cloud execution (Codapi / Wandbox).
+ * Places `public class Main` (or `prog`) FIRST so JEP 330 single-file launcher (`java Main.java`)
+ * always invokes its `main(String[] args)` entry point, and computes exact `lineOffset` for `Solution`.
+ */
+function buildSingleFileRemoteSource({ problem, userCode, testCases, mainClassName = 'Main' }) {
+  const headerLines = [
+    'import java.io.*;',
+    'import java.util.*;',
+    'import java.util.stream.*;',
+    'import java.util.function.*;',
+    'import java.math.*;',
+    '',
+  ];
+
+  const harnessLines = buildTestHarnessBody(problem.harness_config, testCases, mainClassName).split('\n');
+
+  const setupLines =
+    problem.setup_code && problem.setup_code.trim().length > 0
+      ? ['', problem.setup_code.trim()]
+      : [];
+
+  const hasClassDecl = /\bclass\s+Solution\b/.test(stripJavaCommentsAndStrings(userCode));
+  const sanitizedUserCode = hasClassDecl
+    ? userCode.replace(/\bpublic\s+class\s+Solution\b/, 'class Solution')
+    : userCode;
+
+  const prefix = [
+    ...headerLines,
+    ...harnessLines,
+    ...setupLines,
+    '',
+    ...(hasClassDecl ? [] : ['class Solution {']),
+  ];
+
+  const lineOffset = prefix.length;
+  const userLineCount = sanitizedUserCode.split('\n').length;
+
+  const source = [
+    ...prefix,
+    sanitizedUserCode,
+    ...(hasClassDecl ? [] : ['}']),
+    '',
+  ].join('\n');
+
+  return { source, lineOffset, userLineCount };
 }
 
 function formatJavacErrors(stderr, tmpDir, lineOffset) {
   if (!stderr) return ['Compilation failed with unknown javac error.'];
 
-  const normalized = stderr
-    .replaceAll(tmpDir + path.sep, '')
-    .replaceAll(tmpDir, '')
-    .trim();
+  let normalized = stderr.trim();
+  if (tmpDir) {
+    normalized = normalized.replaceAll(tmpDir + path.sep, '').replaceAll(tmpDir, '');
+  }
 
   const rawLines = normalized.split('\n');
   const formatted = [];
 
   for (const line of rawLines) {
-    const match = line.match(/^Solution\.java:(\d+):\s*(.*)$/);
-    if (match) {
-      const rawLineNum = Number(match[1]);
-      const userLine = Math.max(1, rawLineNum - lineOffset);
-      formatted.push(`Line ${userLine}: ${match[2]}`);
-    } else if (/^TestHarness\.java:\d+:/.test(line)) {
+    const solMatch = line.match(/^(?:Solution|Main|prog)\.java:(\d+):\s*(.*)$/i);
+    if (solMatch) {
+      const rawLineNum = Number(solMatch[1]);
+      if (rawLineNum > lineOffset) {
+        const userLine = Math.max(1, rawLineNum - lineOffset);
+        formatted.push(`Line ${userLine}: ${solMatch[2]}`);
+      } else {
+        formatted.push(`Signature / Return Type Mismatch: ${solMatch[2]}`);
+      }
+    } else if (/^TestHarness\.java:\d+:/i.test(line)) {
       formatted.push(
-        line.replace(
-          /^TestHarness\.java:\d+:\s*/,
-          'Signature / Return Type Mismatch: '
-        )
+        line.replace(/^TestHarness\.java:\d+:\s*/i, 'Signature / Return Type Mismatch: ')
       );
     } else if (line.trim().length > 0) {
       formatted.push(line);
@@ -518,35 +585,136 @@ function formatJavacErrors(stderr, tmpDir, lineOffset) {
   return formatted.length > 0 ? formatted : [normalized];
 }
 
+function parseHarnessStdout(stdout, stderr, executionTimeMs) {
+  const startIdx = stdout.indexOf(JSON_START);
+  const endIdx = stdout.indexOf(JSON_END);
+
+  if (startIdx === -1 || endIdx === -1 || endIdx <= startIdx) {
+    return {
+      compiled: true,
+      compilerErrors: [],
+      runtimeError:
+        (stderr || '').trim() ||
+        'Test harness produced malformed output. Ensure your method does not call System.exit().',
+      allPassed: false,
+      executionTimeMs,
+      results: [],
+    };
+  }
+
+  const jsonPayload = stdout.slice(startIdx + JSON_START.length, endIdx).trim();
+  const parsedResults = JSON.parse(jsonPayload);
+  const firstCaseError = parsedResults.find((r) => r.error)?.error || null;
+
+  const results = parsedResults.map((r) => ({
+    testCaseName: r.testCaseName,
+    inputDisplay: r.inputDisplay,
+    expectedOutput: r.expectedOutput,
+    actualOutput: r.actualOutput,
+    passed: Boolean(r.passed),
+  }));
+
+  const allPassed = results.length > 0 && results.every((r) => r.passed);
+
+  return {
+    compiled: true,
+    compilerErrors: [],
+    runtimeError: firstCaseError || ((stderr || '').trim() ? stderr.trim() : null),
+    allPassed,
+    executionTimeMs,
+    results,
+  };
+}
+
 /**
- * Compile and execute user's Java Stream solution in an isolated temp directory.
- *
- * @param {object} params
- * @param {object} params.problem Hydrated problem object from SQLite
- * @param {string} params.userCode User's Java code from Monaco Editor
- * @param {Array} params.testCases Array of test case objects to execute
- * @returns {Promise<{
- *   compiled: boolean,
- *   compilerErrors: string[],
- *   runtimeError: string | null,
- *   allPassed: boolean,
- *   executionTimeMs: number,
- *   results: Array<{
- *     testCaseName: string,
- *     inputDisplay: string,
- *     expectedOutput: string,
- *     actualOutput: string,
- *     passed: boolean
- *   }>
- * }>}
+ * Execute remotely via Codapi (OpenJDK 25, ~2.5s) with Wandbox (OpenJDK 21) fallback.
  */
-export async function executeJavaSolution({ problem, userCode, testCases }) {
-  // 1. Stream-Only Gate (reject imperative loops before touching javac)
-  const gateViolations = checkStreamOnlyGate(userCode);
-  if (gateViolations.length > 0) {
+async function executeRemoteJava({ problem, userCode, testCases }) {
+  // Primary: Codapi (Main.java)
+  const codapiBundle = buildSingleFileRemoteSource({
+    problem,
+    userCode,
+    testCases,
+    mainClassName: 'Main',
+  });
+
+  const startTime = Date.now();
+  try {
+    const res = await fetch(CODAPI_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        sandbox: 'java',
+        command: 'run',
+        files: { '': codapiBundle.source },
+      }),
+      signal: AbortSignal.timeout(15000),
+    });
+
+    if (res.ok) {
+      const data = await res.json();
+      const elapsed = Number(data.duration) || Date.now() - startTime;
+      const stdout = data.stdout || '';
+      const stderr = data.stderr || '';
+
+      if (!data.ok && !stdout.includes(JSON_START)) {
+        const isCompileError = /Main\.java:\d+:\s*error:/i.test(stderr) || /error:/i.test(stderr);
+        if (isCompileError) {
+          return {
+            compiled: false,
+            compilerErrors: formatJavacErrors(stderr, null, codapiBundle.lineOffset),
+            runtimeError: null,
+            allPassed: false,
+            executionTimeMs: 0,
+            results: [],
+          };
+        }
+        return {
+          compiled: true,
+          compilerErrors: [],
+          runtimeError: stderr.trim() || 'Remote execution failed or timed out.',
+          allPassed: false,
+          executionTimeMs: elapsed,
+          results: [],
+        };
+      }
+
+      return parseHarnessStdout(stdout, stderr, elapsed);
+    }
+  } catch (err) {
+    console.warn(`[javaRunner] Codapi failed (${err.message}); falling back to Wandbox.`);
+  }
+
+  // Secondary fallback: Wandbox (OpenJDK 21, prog.java)
+  const wandboxBundle = buildSingleFileRemoteSource({
+    problem,
+    userCode,
+    testCases,
+    mainClassName: 'prog',
+  });
+
+  const wbStart = Date.now();
+  const wbRes = await fetch(WANDBOX_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      compiler: 'openjdk-jdk-21+35',
+      code: wandboxBundle.source,
+    }),
+    signal: AbortSignal.timeout(25000),
+  });
+
+  if (!wbRes.ok) {
+    throw new Error(`Remote Java execution service unavailable (HTTP ${wbRes.status}).`);
+  }
+
+  const wbData = await wbRes.json();
+  const elapsed = Date.now() - wbStart;
+
+  if (wbData.compiler_error && wbData.compiler_error.trim().length > 0 && !(wbData.program_output || '').includes(JSON_START)) {
     return {
       compiled: false,
-      compilerErrors: gateViolations,
+      compilerErrors: formatJavacErrors(wbData.compiler_error, null, wandboxBundle.lineOffset),
       runtimeError: null,
       allPassed: false,
       executionTimeMs: 0,
@@ -554,7 +722,13 @@ export async function executeJavaSolution({ problem, userCode, testCases }) {
     };
   }
 
-  const toolchain = await resolveJavaToolchain();
+  return parseHarnessStdout(wbData.program_output || '', wbData.program_error || '', elapsed);
+}
+
+/**
+ * Execute locally via javac + java -Xmx128m in an isolated temp directory with 3s timeout.
+ */
+async function executeLocalJava({ toolchain, problem, userCode, testCases }) {
   const tmpDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'java-stream-drill-'));
 
   try {
@@ -576,7 +750,6 @@ export async function executeJavaSolution({ problem, userCode, testCases }) {
     await fsp.writeFile(harnessPath, harnessSrc, 'utf-8');
     sourceFiles.push(harnessPath);
 
-    // 2. Compile via javac
     try {
       await execFileAsync(
         toolchain.javacPath,
@@ -602,7 +775,6 @@ export async function executeJavaSolution({ problem, userCode, testCases }) {
       };
     }
 
-    // 3. Execute via java -Xmx128m with strict 3-second timeout
     const startTime = Date.now();
     let stdout = '';
     let stderr = '';
@@ -639,50 +811,29 @@ export async function executeJavaSolution({ problem, userCode, testCases }) {
     }
 
     const executionTimeMs = Date.now() - startTime;
-
-    // 4. Parse structured JSON emitted by TestHarness
-    const startIdx = stdout.indexOf(JSON_START);
-    const endIdx = stdout.indexOf(JSON_END);
-
-    if (startIdx === -1 || endIdx === -1 || endIdx <= startIdx) {
-      return {
-        compiled: true,
-        compilerErrors: [],
-        runtimeError:
-          stderr.trim() ||
-          'Test harness produced malformed output. Ensure your method does not call System.exit().',
-        allPassed: false,
-        executionTimeMs,
-        results: [],
-      };
-    }
-
-    const jsonPayload = stdout
-      .slice(startIdx + JSON_START.length, endIdx)
-      .trim();
-
-    const parsedResults = JSON.parse(jsonPayload);
-    const firstCaseError = parsedResults.find((r) => r.error)?.error || null;
-
-    const results = parsedResults.map((r) => ({
-      testCaseName: r.testCaseName,
-      inputDisplay: r.inputDisplay,
-      expectedOutput: r.expectedOutput,
-      actualOutput: r.actualOutput,
-      passed: Boolean(r.passed),
-    }));
-
-    const allPassed = results.length > 0 && results.every((r) => r.passed);
-
-    return {
-      compiled: true,
-      compilerErrors: [],
-      runtimeError: firstCaseError || (stderr.trim() ? stderr.trim() : null),
-      allPassed,
-      executionTimeMs,
-      results,
-    };
+    return parseHarnessStdout(stdout, stderr, executionTimeMs);
   } finally {
     await fsp.rm(tmpDir, { recursive: true, force: true }).catch(() => {});
   }
+}
+
+export async function executeJavaSolution({ problem, userCode, testCases }) {
+  // 1. Stream-Only Gate (reject imperative loops immediately)
+  const gateViolations = checkStreamOnlyGate(userCode);
+  if (gateViolations.length > 0) {
+    return {
+      compiled: false,
+      compilerErrors: gateViolations,
+      runtimeError: null,
+      allPassed: false,
+      executionTimeMs: 0,
+      results: [],
+    };
+  }
+
+  const toolchain = await resolveJavaToolchain();
+  if (toolchain.mode === 'local') {
+    return executeLocalJava({ toolchain, problem, userCode, testCases });
+  }
+  return executeRemoteJava({ problem, userCode, testCases });
 }
