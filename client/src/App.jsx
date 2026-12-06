@@ -42,7 +42,7 @@ export default function App() {
       setDailyData(data);
       setDailyError(null);
     } catch (err) {
-      setDailyError(err.message || 'Could not reach backend API on port 4000.');
+      setDailyError(err.message || 'Could not reach backend API (/api/drills/daily).');
     } finally {
       setDailyLoading(false);
     }

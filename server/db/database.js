@@ -7,15 +7,12 @@ const __dirname = path.dirname(__filename);
 
 const DATA_DIR = path.resolve(__dirname, '..', 'data');
 const DB_PATH = process.env.DB_PATH || path.join(DATA_DIR, 'stream_trainer.db');
-const SEED_PATH = path.join(DATA_DIR, 'problems.json');
+const SEED_URL = new URL('../data/problems.json', import.meta.url);
 
 let storeInstance = null;
 
 function loadSeedProblems() {
-  if (!fs.existsSync(SEED_PATH)) {
-    throw new Error(`Seed file not found at ${SEED_PATH}`);
-  }
-  return JSON.parse(fs.readFileSync(SEED_PATH, 'utf-8'));
+  return JSON.parse(fs.readFileSync(SEED_URL, 'utf-8'));
 }
 
 /**
