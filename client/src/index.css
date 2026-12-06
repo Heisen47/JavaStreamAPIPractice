@@ -1,0 +1,123 @@
+@import "tailwindcss";
+
+/*
+ * Semantic Design Tokens — Warm Paper (Light) & Obsidian Ink (Dark)
+ * Derived from Awwwards (monolog, pp-neue-montreal, a-lign-studio)
+ * and 21st.dev (MoonCalendar Theme).
+ */
+:root {
+  color-scheme: light;
+  --bg-canvas: #F7F7F5;
+  --bg-surface: #FFFFFF;
+  --bg-well: #F0EFEA;
+  --bg-hover: #EAE8E1;
+  --border-hairline: #DDDDD5;
+  --border-strong: #C8C6BC;
+  --ink-primary: #1A1A1A;
+  --ink-secondary: #4F4F4F;
+  --ink-muted: #73736C;
+  --ink-subtle: #9A9990;
+  --accent-vermilion: #D82F2F;
+  --accent-vermilion-soft: rgba(216, 47, 47, 0.08);
+  --accent-vermilion-border: rgba(216, 47, 47, 0.30);
+  --accent-forest: #15803D;
+  --accent-forest-hover: #166534;
+  --accent-forest-soft: rgba(21, 128, 61, 0.08);
+  --accent-forest-border: rgba(21, 128, 61, 0.30);
+  --accent-cobalt: #2563EB;
+  --accent-cobalt-soft: rgba(37, 99, 235, 0.09);
+  --accent-cobalt-border: rgba(37, 99, 235, 0.30);
+  --accent-amber: #B45309;
+  --accent-amber-soft: rgba(180, 83, 9, 0.09);
+  --accent-amber-border: rgba(180, 83, 9, 0.28);
+  --accent-iris: #6D28D9;
+  --accent-iris-soft: rgba(109, 40, 217, 0.08);
+  --accent-iris-border: rgba(109, 40, 217, 0.26);
+  --accent-cyan: #0369A1;
+  --accent-cyan-soft: rgba(3, 105, 161, 0.08);
+  --accent-cyan-border: rgba(3, 105, 161, 0.26);
+}
+
+.dark {
+  color-scheme: dark;
+  --bg-canvas: #080807;
+  --bg-surface: #111110;
+  --bg-well: #191917;
+  --bg-hover: #21211E;
+  --border-hairline: #272724;
+  --border-strong: #3A3A35;
+  --ink-primary: #F4F4F0;
+  --ink-secondary: #A8A8A0;
+  --ink-muted: #7C7C74;
+  --ink-subtle: #595952;
+  --accent-vermilion: #F87171;
+  --accent-vermilion-soft: rgba(248, 113, 113, 0.12);
+  --accent-vermilion-border: rgba(248, 113, 113, 0.32);
+  --accent-forest: #22C55E;
+  --accent-forest-hover: #16A34A;
+  --accent-forest-soft: rgba(34, 197, 94, 0.12);
+  --accent-forest-border: rgba(34, 197, 94, 0.30);
+  --accent-cobalt: #60A5FA;
+  --accent-cobalt-soft: rgba(96, 165, 250, 0.12);
+  --accent-cobalt-border: rgba(96, 165, 250, 0.30);
+  --accent-amber: #F59E0B;
+  --accent-amber-soft: rgba(245, 158, 11, 0.12);
+  --accent-amber-border: rgba(245, 158, 11, 0.30);
+  --accent-iris: #A78BFA;
+  --accent-iris-soft: rgba(167, 139, 250, 0.12);
+  --accent-iris-border: rgba(167, 139, 250, 0.28);
+  --accent-cyan: #38BDF8;
+  --accent-cyan-soft: rgba(56, 189, 248, 0.12);
+  --accent-cyan-border: rgba(56, 189, 248, 0.28);
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+body {
+  margin: 0;
+  font-family: "Geist", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  background-color: var(--bg-canvas);
+  color: var(--ink-primary);
+}
+
+code, pre, kbd, .font-mono {
+  font-family: "Geist Mono", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.paper-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+}
+
+.paper-well {
+  background-color: var(--bg-well);
+  border: 1px solid var(--border-hairline);
+}
+
+.keycap {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 4px;
+  border: 1px solid currentColor;
+  opacity: 0.72;
+  padding: 0 5px;
+  font-size: 10px;
+  line-height: 1.45;
+  font-weight: 500;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

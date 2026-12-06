@@ -1,0 +1,13 @@
+{
+  "name": "java-stream-api-trainer",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Java Stream API Daily Drill & Compiler Trainer",
+  "scripts": {
+    "install:all": "npm --prefix server install && npm --prefix client install",
+    "dev:server": "npm --prefix server run dev",
+    "dev:client": "npm --prefix client run dev",
+    "start:server": "npm --prefix server start",
+    "verify:problems": "node server/scripts/verifyProblems.js"
+  }
+}

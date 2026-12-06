@@ -1,0 +1,890 @@
+[
+  {
+    "id": "char-frequency",
+    "title": "Character Frequency (Insertion Order)",
+    "category": "STRINGS",
+    "difficulty": "EASY",
+    "description": "Given a string `input`, return a `Map<Character, Long>` mapping each character to its occurrence count while strictly preserving first-seen insertion order using a `LinkedHashMap`. For an empty string, return an empty map.",
+    "method_signature": "public static Map<Character, Long> charFrequency(String input)",
+    "setup_code": "",
+    "hint": "chars() + mapToObj + Collectors.groupingBy + LinkedHashMap::new",
+    "harness_config": {
+      "methodName": "charFrequency",
+      "paramTypes": ["String"],
+      "returnType": "Map<Character, Long>",
+      "orderSensitive": true,
+      "customInputExample": "\"streams\""
+    },
+    "sample_tests": [
+      {
+        "name": "Sample 1: Repeated characters",
+        "inputDisplay": "\"banana\"",
+        "input": ["banana"],
+        "expectedDisplay": "{b=1, a=3, n=2}"
+      },
+      {
+        "name": "Sample 2: Distinct letters preserving order",
+        "inputDisplay": "\"java\"",
+        "input": ["java"],
+        "expectedDisplay": "{j=1, a=2, v=1}"
+      }
+    ],
+    "hidden_tests": [
+      {
+        "name": "Hidden 1: Empty string",
+        "inputDisplay": "\"\"",
+        "input": [""],
+        "expectedDisplay": "{}"
+      },
+      {
+        "name": "Hidden 2: Single character",
+        "inputDisplay": "\"z\"",
+        "input": ["z"],
+        "expectedDisplay": "{z=1}"
+      },
+      {
+        "name": "Hidden 3: Case sensitivity & spaces",
+        "inputDisplay": "\"Aa a\"",
+        "input": ["Aa a"],
+        "expectedDisplay": "{A=1, a=2,  =1}"
+      }
+    ],
+    "reference_solution": "public static Map<Character, Long> charFrequency(String input) {\n    return input.chars()\n        .mapToObj(c -> (char) c)\n        .collect(Collectors.groupingBy(\n            Function.identity(),\n            LinkedHashMap::new,\n            Collectors.counting()\n        ));\n}",
+    "complexity_note": "Time: O(n) single pass over characters. Space: O(k) where k is distinct character count stored in LinkedHashMap."
+  },
+  {
+    "id": "first-non-repeating-char",
+    "title": "First Non-Repeating Character",
+    "category": "STRINGS",
+    "difficulty": "MEDIUM",
+    "description": "Given a string `input`, find the first character that appears exactly once and return it wrapped in `Optional<Character>`. If all characters repeat or the string is empty, return `Optional.empty()`.",
+    "method_signature": "public static Optional<Character> firstNonRepeatingChar(String input)",
+    "setup_code": "",
+    "hint": "Collectors.groupingBy(LinkedHashMap::new) + entrySet().stream() + filter + findFirst",
+    "harness_config": {
+      "methodName": "firstNonRepeatingChar",
+      "paramTypes": ["String"],
+      "returnType": "Optional<Character>",
+      "orderSensitive": true,
+      "customInputExample": "\"swiss\""
+    },
+    "sample_tests": [
+      {
+        "name": "Sample 1: Unique char in middle",
+        "inputDisplay": "\"swiss\"",
+        "input": ["swiss"],
+        "expectedDisplay": "Optional[w]"
+      },
+      {
+        "name": "Sample 2: All characters repeat",
+        "inputDisplay": "\"aabbcc\"",
+        "input": ["aabbcc"],
+        "expectedDisplay": "Optional.empty"
+      }
+    ],
+    "hidden_tests": [
+      {
+        "name": "Hidden 1: Empty string",
+        "inputDisplay": "\"\"",
+        "input": [""],
+        "expectedDisplay": "Optional.empty"
+      },
+      {
+        "name": "Hidden 2: Single character",
+        "inputDisplay": "\"x\"",
+        "input": ["x"],
+        "expectedDisplay": "Optional[x]"
+      },
+      {
+        "name": "Hidden 3: Multiple unique chars (tie picks first)",
+        "inputDisplay": "\"streambase\"",
+        "input": ["streambase"],
+        "expectedDisplay": "Optional[t]"
+      }
+    ],
+    "reference_solution": "public static Optional<Character> firstNonRepeatingChar(String input) {\n    return input.chars()\n        .mapToObj(c -> (char) c)\n        .collect(Collectors.groupingBy(\n            Function.identity(),\n            LinkedHashMap::new,\n            Collectors.counting()\n        ))\n        .entrySet().stream()\n        .filter(e -> e.getValue() == 1L)\n        .map(Map.Entry::getKey)\n        .findFirst();\n}",
+    "complexity_note": "Time: O(n) to build LinkedHashMap + O(k) scan to locate first entry with count 1. Space: O(k)."
+  },
+  {
+    "id": "group-anagrams",
+    "title": "Group Words by Anagram",
+    "category": "STRINGS",
+    "difficulty": "MEDIUM",
+    "description": "Given a `List<String>` of lowercase words, group anagrams together into a `List<List<String>>`. Preserve the insertion order of groups based on the first word seen for each anagram signature, and preserve original word order within each group.",
+    "method_signature": "public static List<List<String>> groupAnagrams(List<String> words)",
+    "setup_code": "",
+    "hint": "Collectors.groupingBy + sorted char signature + LinkedHashMap::new",
+    "harness_config": {
+      "methodName": "groupAnagrams",
+      "paramTypes": ["List<String>"],
+      "returnType": "List<List<String>>",
+      "orderSensitive": true,
+      "customInputExample": "[\"eat\", \"tea\", \"tan\", \"ate\", \"nat\", \"bat\"]"
+    },
+    "sample_tests": [
+      {
+        "name": "Sample 1: Classic anagram list",
+        "inputDisplay": "[\"eat\", \"tea\", \"tan\", \"ate\", \"nat\", \"bat\"]",
+        "input": [["eat", "tea", "tan", "ate", "nat", "bat"]],
+        "expectedDisplay": "[[eat, tea, ate], [tan, nat], [bat]]"
+      },
+      {
+        "name": "Sample 2: No anagrams",
+        "inputDisplay": "[\"dog\", \"cat\", \"bird\"]",
+        "input": [["dog", "cat", "bird"]],
+        "expectedDisplay": "[[dog], [cat], [bird]]"
+      }
+    ],
+    "hidden_tests": [
+      {
+        "name": "Hidden 1: Empty list",
+        "inputDisplay": "[]",
+        "input": [[]],
+        "expectedDisplay": "[]"
+      },
+      {
+        "name": "Hidden 2: Single word",
+        "inputDisplay": "[\"solo\"]",
+        "input": [["solo"]],
+        "expectedDisplay": "[[solo]]"
+      },
+      {
+        "name": "Hidden 3: Duplicate identical words",
+        "inputDisplay": "[\"ab\", \"ba\", \"ab\"]",
+        "input": [["ab", "ba", "ab"]],
+        "expectedDisplay": "[[ab, ba, ab]]"
+      }
+    ],
+    "reference_solution": "public static List<List<String>> groupAnagrams(List<String> words) {\n    return new ArrayList<>(words.stream()\n        .collect(Collectors.groupingBy(\n            w -> w.chars()\n                .sorted()\n                .collect(StringBuilder::new, StringBuilder::appendCodePoint, StringBuilder::append)\n                .toString(),\n            LinkedHashMap::new,\n            Collectors.toList()\n        ))\n        .values());\n}",
+    "complexity_note": "Time: O(n * m log m) where n is number of words and m is average word length. Space: O(n * m)."
+  },
+  {
+    "id": "longest-word-by-length",
+    "title": "Longest Word (First on Tie)",
+    "category": "STRINGS",
+    "difficulty": "EASY",
+    "description": "Given a `List<String>` of words, return the longest word wrapped in `Optional<String>`. If multiple words share the maximum length, return the one that appears earliest in the list. Ignore empty strings (`\"\"`). Return `Optional.empty()` if no non-empty words exist.",
+    "method_signature": "public static Optional<String> longestWord(List<String> words)",
+    "setup_code": "",
+    "hint": "filter + reduce / max(Comparator.comparingInt)",
+    "harness_config": {
+      "methodName": "longestWord",
+      "paramTypes": ["List<String>"],
+      "returnType": "Optional<String>",
+      "orderSensitive": true,
+      "customInputExample": "[\"java\", \"stream\", \"lambda\", \"api\"]"
+    },
+    "sample_tests": [
+      {
+        "name": "Sample 1: Clear longest word",
+        "inputDisplay": "[\"java\", \"streams\", \"api\"]",
+        "input": [["java", "streams", "api"]],
+        "expectedDisplay": "Optional[streams]"
+      },
+      {
+        "name": "Sample 2: Tie picks first occurrence",
+        "inputDisplay": "[\"stream\", \"lambda\", \"filter\"]",
+        "input": [["stream", "lambda", "filter"]],
+        "expectedDisplay": "Optional[stream]"
+      }
+    ],
+    "hidden_tests": [
+      {
+        "name": "Hidden 1: Empty list",
+        "inputDisplay": "[]",
+        "input": [[]],
+        "expectedDisplay": "Optional.empty"
+      },
+      {
+        "name": "Hidden 2: Single element",
+        "inputDisplay": "[\"only\"]",
+        "input": [["only"]],
+        "expectedDisplay": "Optional[only]"
+      },
+      {
+        "name": "Hidden 3: Only empty strings",
+        "inputDisplay": "[\"\", \"\"]",
+        "input": [["", ""]],
+        "expectedDisplay": "Optional.empty"
+      }
+    ],
+    "reference_solution": "public static Optional<String> longestWord(List<String> words) {\n    return words.stream()\n        .filter(w -> w != null && !w.isEmpty())\n        .max(Comparator.comparingInt(String::length));\n}",
+    "complexity_note": "Time: O(n) single pass; Stream.max retains the first encountered element when comparator returns 0. Space: O(1)."
+  },
+  {
+    "id": "duplicates-in-order",
+    "title": "Duplicate Elements in Order",
+    "category": "NUMBERS",
+    "difficulty": "EASY",
+    "description": "Given a `List<Integer>`, return a `List<Integer>` containing every distinct number that appears two or more times, strictly in the order each duplicate value first appeared in the input list.",
+    "method_signature": "public static List<Integer> findDuplicatesInOrder(List<Integer> numbers)",
+    "setup_code": "",
+    "hint": "Collectors.groupingBy(LinkedHashMap::new, Collectors.counting()) + filter",
+    "harness_config": {
+      "methodName": "findDuplicatesInOrder",
+      "paramTypes": ["List<Integer>"],
+      "returnType": "List<Integer>",
+      "orderSensitive": true,
+      "customInputExample": "[4, 2, 7, 2, 4, 9, 7, 7]"
+    },
+    "sample_tests": [
+      {
+        "name": "Sample 1: Multiple duplicates preserving first-seen order",
+        "inputDisplay": "[4, 2, 7, 2, 4, 9, 7, 7]",
+        "input": [[4, 2, 7, 2, 4, 9, 7, 7]],
+        "expectedDisplay": "[4, 2, 7]"
+      },
+      {
+        "name": "Sample 2: All unique numbers",
+        "inputDisplay": "[1, 2, 3, 4]",
+        "input": [[1, 2, 3, 4]],
+        "expectedDisplay": "[]"
+      }
+    ],
+    "hidden_tests": [
+      {
+        "name": "Hidden 1: Empty list",
+        "inputDisplay": "[]",
+        "input": [[]],
+        "expectedDisplay": "[]"
+      },
+      {
+        "name": "Hidden 2: Single element",
+        "inputDisplay": "[42]",
+        "input": [[42]],
+        "expectedDisplay": "[]"
+      },
+      {
+        "name": "Hidden 3: All identical negative numbers",
+        "inputDisplay": "[-5, -5, -5]",
+        "input": [[-5, -5, -5]],
+        "expectedDisplay": "[-5]"
+      }
+    ],
+    "reference_solution": "public static List<Integer> findDuplicatesInOrder(List<Integer> numbers) {\n    return numbers.stream()\n        .collect(Collectors.groupingBy(\n            Function.identity(),\n            LinkedHashMap::new,\n            Collectors.counting()\n        ))\n        .entrySet().stream()\n        .filter(e -> e.getValue() > 1L)\n        .map(Map.Entry::getKey)\n        .toList();\n}",
+    "complexity_note": "Time: O(n) to aggregate frequencies into LinkedHashMap and filter keys with count > 1. Space: O(n)."
+  },
+  {
+    "id": "second-highest-unique",
+    "title": "Second Highest Unique Number",
+    "category": "NUMBERS",
+    "difficulty": "EASY",
+    "description": "Given a `List<Integer>`, return the second highest distinct number wrapped in `Optional<Integer>`. If fewer than two distinct numbers exist, return `Optional.empty()`.",
+    "method_signature": "public static Optional<Integer> secondHighestUnique(List<Integer> numbers)",
+    "setup_code": "",
+    "hint": "distinct() + sorted(Comparator.reverseOrder()) + skip(1) + findFirst()",
+    "harness_config": {
+      "methodName": "secondHighestUnique",
+      "paramTypes": ["List<Integer>"],
+      "returnType": "Optional<Integer>",
+      "orderSensitive": true,
+      "customInputExample": "[10, 5, 20, 20, 8]"
+    },
+    "sample_tests": [
+      {
+        "name": "Sample 1: Duplicate maximum value",
+        "inputDisplay": "[10, 5, 20, 20, 8]",
+        "input": [[10, 5, 20, 20, 8]],
+        "expectedDisplay": "Optional[10]"
+      },
+      {
+        "name": "Sample 2: Negative numbers",
+        "inputDisplay": "[-10, -3, -20, -3]",
+        "input": [[-10, -3, -20, -3]],
+        "expectedDisplay": "Optional[-10]"
+      }
+    ],
+    "hidden_tests": [
+      {
+        "name": "Hidden 1: Empty list",
+        "inputDisplay": "[]",
+        "input": [[]],
+        "expectedDisplay": "Optional.empty"
+      },
+      {
+        "name": "Hidden 2: Single element",
+        "inputDisplay": "[99]",
+        "input": [[99]],
+        "expectedDisplay": "Optional.empty"
+      },
+      {
+        "name": "Hidden 3: All elements identical (tie)",
+        "inputDisplay": "[7, 7, 7, 7]",
+        "input": [[7, 7, 7, 7]],
+        "expectedDisplay": "Optional.empty"
+      }
+    ],
+    "reference_solution": "public static Optional<Integer> secondHighestUnique(List<Integer> numbers) {\n    return numbers.stream()\n        .distinct()\n        .sorted(Comparator.reverseOrder())\n        .skip(1)\n        .findFirst();\n}",
+    "complexity_note": "Time: O(n log n) due to sorting distinct elements. Space: O(n) for distinct state and sort buffer."
+  },
+  {
+    "id": "partition-even-odd-sum",
+    "title": "Partition Even & Odd Sums",
+    "category": "NUMBERS",
+    "difficulty": "EASY",
+    "description": "Given a `List<Integer>`, partition the numbers into even (`true`) and odd (`false`) buckets and return a `Map<Boolean, Integer>` holding the sum of each partition. Both `false` and `true` keys must always be present (defaulting to `0`).",
+    "method_signature": "public static Map<Boolean, Integer> sumEvenAndOdd(List<Integer> numbers)",
+    "setup_code": "",
+    "hint": "Collectors.partitioningBy + Collectors.summingInt",
+    "harness_config": {
+      "methodName": "sumEvenAndOdd",
+      "paramTypes": ["List<Integer>"],
+      "returnType": "Map<Boolean, Integer>",
+      "orderSensitive": false,
+      "customInputExample": "[1, 2, 3, 4, 5, 6]"
+    },
+    "sample_tests": [
+      {
+        "name": "Sample 1: Mixed even and odd",
+        "inputDisplay": "[1, 2, 3, 4, 5, 6]",
+        "input": [[1, 2, 3, 4, 5, 6]],
+        "expectedDisplay": "{false=9, true=12}"
+      },
+      {
+        "name": "Sample 2: Only even numbers",
+        "inputDisplay": "[2, 4, 8]",
+        "input": [[2, 4, 8]],
+        "expectedDisplay": "{false=0, true=14}"
+      }
+    ],
+    "hidden_tests": [
+      {
+        "name": "Hidden 1: Empty list",
+        "inputDisplay": "[]",
+        "input": [[]],
+        "expectedDisplay": "{false=0, true=0}"
+      },
+      {
+        "name": "Hidden 2: Single negative odd number",
+        "inputDisplay": "[-7]",
+        "input": [[-7]],
+        "expectedDisplay": "{false=-7, true=0}"
+      },
+      {
+        "name": "Hidden 3: Zero and symmetric negatives",
+        "inputDisplay": "[-4, 0, 4, -3, 3]",
+        "input": [[-4, 0, 4, -3, 3]],
+        "expectedDisplay": "{false=0, true=0}"
+      }
+    ],
+    "reference_solution": "public static Map<Boolean, Integer> sumEvenAndOdd(List<Integer> numbers) {\n    return numbers.stream()\n        .collect(Collectors.partitioningBy(\n            n -> n % 2 == 0,\n            Collectors.summingInt(Integer::intValue)\n        ));\n}",
+    "complexity_note": "Time: O(n) single pass. Space: O(1) fixed two-entry map guaranteed by partitioningBy."
+  },
+  {
+    "id": "top-k-frequent",
+    "title": "Top K Most Frequent Numbers",
+    "category": "NUMBERS",
+    "difficulty": "HARD",
+    "description": "Given a `List<Integer> numbers` and an integer `k`, return the `k` most frequent numbers sorted by frequency descending. Break frequency ties by smaller integer value ascending. If `k <= 0` or `numbers` is empty, return an empty list.",
+    "method_signature": "public static List<Integer> topKFrequent(List<Integer> numbers, int k)",
+    "setup_code": "",
+    "hint": "Collectors.groupingBy + Map.Entry.comparingByValue + thenComparing + limit",
+    "harness_config": {
+      "methodName": "topKFrequent",
+      "paramTypes": ["List<Integer>", "int"],
+      "returnType": "List<Integer>",
+      "orderSensitive": true,
+      "customInputExample": "[[1, 1, 1, 2, 2, 3], 2]"
+    },
+    "sample_tests": [
+      {
+        "name": "Sample 1: Distinct frequencies",
+        "inputDisplay": "numbers=[1, 1, 1, 2, 2, 3], k=2",
+        "input": [[1, 1, 1, 2, 2, 3], 2],
+        "expectedDisplay": "[1, 2]"
+      },
+      {
+        "name": "Sample 2: Tie broken by smaller value ascending",
+        "inputDisplay": "numbers=[5, 3, 5, 3, 1, 1], k=2",
+        "input": [[5, 3, 5, 3, 1, 1], 2],
+        "expectedDisplay": "[1, 3]"
+      }
+    ],
+    "hidden_tests": [
+      {
+        "name": "Hidden 1: Empty list",
+        "inputDisplay": "numbers=[], k=3",
+        "input": [[], 3],
+        "expectedDisplay": "[]"
+      },
+      {
+        "name": "Hidden 2: k is zero",
+        "inputDisplay": "numbers=[1, 2, 2], k=0",
+        "input": [[1, 2, 2], 0],
+        "expectedDisplay": "[]"
+      },
+      {
+        "name": "Hidden 3: k larger than distinct count",
+        "inputDisplay": "numbers=[9], k=5",
+        "input": [[9], 5],
+        "expectedDisplay": "[9]"
+      }
+    ],
+    "reference_solution": "public static List<Integer> topKFrequent(List<Integer> numbers, int k) {\n    if (k <= 0) return List.of();\n    return numbers.stream()\n        .collect(Collectors.groupingBy(Function.identity(), Collectors.counting()))\n        .entrySet().stream()\n        .sorted(Map.Entry.<Integer, Long>comparingByValue(Comparator.reverseOrder())\n            .thenComparing(Map.Entry.comparingByKey()))\n        .limit(k)\n        .map(Map.Entry::getKey)\n        .toList();\n}",
+    "complexity_note": "Time: O(n + d log d) where d is distinct count. Space: O(d)."
+  },
+  {
+    "id": "multi-field-employee-sort",
+    "title": "Multi-Field Employee Sorting",
+    "category": "OBJECTS",
+    "difficulty": "MEDIUM",
+    "description": "Given a `List<Employee>`, sort employees by `department` ascending, then `salary` descending, then `name` ascending, and return a `List<String>` of their names in that sorted order.",
+    "method_signature": "public static List<String> sortEmployees(List<Employee> employees)",
+    "setup_code": "record Employee(String name, String department, double salary, List<String> skills) {}",
+    "hint": "sorted(Comparator.comparing + thenComparing + reversed) + map",
+    "harness_config": {
+      "methodName": "sortEmployees",
+      "paramTypes": ["List<Employee>"],
+      "returnType": "List<String>",
+      "orderSensitive": true,
+      "customInputExample": "[{\"name\":\"Bob\",\"department\":\"Eng\",\"salary\":110000,\"skills\":[]},{\"name\":\"Alice\",\"department\":\"Eng\",\"salary\":130000,\"skills\":[]},{\"name\":\"Cara\",\"department\":\"Design\",\"salary\":95000,\"skills\":[]}]"
+    },
+    "sample_tests": [
+      {
+        "name": "Sample 1: Multi-department and salary ordering",
+        "inputDisplay": "[Bob(Eng,110k), Alice(Eng,130k), Cara(Design,95k)]",
+        "input": [[
+          { "name": "Bob", "department": "Eng", "salary": 110000, "skills": [] },
+          { "name": "Alice", "department": "Eng", "salary": 130000, "skills": [] },
+          { "name": "Cara", "department": "Design", "salary": 95000, "skills": [] }
+        ]],
+        "expectedDisplay": "[Cara, Alice, Bob]"
+      },
+      {
+        "name": "Sample 2: Salary tie broken by name ascending",
+        "inputDisplay": "[Zoe(Eng,120k), Adam(Eng,120k), Liam(Eng,120k)]",
+        "input": [[
+          { "name": "Zoe", "department": "Eng", "salary": 120000, "skills": [] },
+          { "name": "Adam", "department": "Eng", "salary": 120000, "skills": [] },
+          { "name": "Liam", "department": "Eng", "salary": 120000, "skills": [] }
+        ]],
+        "expectedDisplay": "[Adam, Liam, Zoe]"
+      }
+    ],
+    "hidden_tests": [
+      {
+        "name": "Hidden 1: Empty list",
+        "inputDisplay": "[]",
+        "input": [[]],
+        "expectedDisplay": "[]"
+      },
+      {
+        "name": "Hidden 2: Single employee",
+        "inputDisplay": "[Maya(HR,80k)]",
+        "input": [[
+          { "name": "Maya", "department": "HR", "salary": 80000, "skills": [] }
+        ]],
+        "expectedDisplay": "[Maya]"
+      },
+      {
+        "name": "Hidden 3: Mixed departments with ties",
+        "inputDisplay": "[Dan(Sales,90k), Ben(Sales,90k), Eva(Ops,70k), Ava(Ops,95k)]",
+        "input": [[
+          { "name": "Dan", "department": "Sales", "salary": 90000, "skills": [] },
+          { "name": "Ben", "department": "Sales", "salary": 90000, "skills": [] },
+          { "name": "Eva", "department": "Ops", "salary": 70000, "skills": [] },
+          { "name": "Ava", "department": "Ops", "salary": 95000, "skills": [] }
+        ]],
+        "expectedDisplay": "[Ava, Eva, Ben, Dan]"
+      }
+    ],
+    "reference_solution": "public static List<String> sortEmployees(List<Employee> employees) {\n    return employees.stream()\n        .sorted(Comparator.comparing(Employee::department)\n            .thenComparing(Comparator.comparingDouble(Employee::salary).reversed())\n            .thenComparing(Employee::name))\n        .map(Employee::name)\n        .toList();\n}",
+    "complexity_note": "Time: O(n log n) via TimSort. Space: O(n) for sorted stream and resulting list."
+  },
+  {
+    "id": "dept-average-salary",
+    "title": "Department Average Salary",
+    "category": "OBJECTS",
+    "difficulty": "MEDIUM",
+    "description": "Given a `List<Employee>`, compute the average salary for each department and return a `Map<String, Double>` sorted alphabetically by department name (`TreeMap`).",
+    "method_signature": "public static Map<String, Double> averageSalaryByDept(List<Employee> employees)",
+    "setup_code": "record Employee(String name, String department, double salary, List<String> skills) {}",
+    "hint": "Collectors.groupingBy + TreeMap::new + Collectors.averagingDouble",
+    "harness_config": {
+      "methodName": "averageSalaryByDept",
+      "paramTypes": ["List<Employee>"],
+      "returnType": "Map<String, Double>",
+      "orderSensitive": true,
+      "customInputExample": "[{\"name\":\"Alice\",\"department\":\"Eng\",\"salary\":120000,\"skills\":[]},{\"name\":\"Bob\",\"department\":\"Eng\",\"salary\":100000,\"skills\":[]},{\"name\":\"Cara\",\"department\":\"HR\",\"salary\":85000,\"skills\":[]}]"
+    },
+    "sample_tests": [
+      {
+        "name": "Sample 1: Two departments",
+        "inputDisplay": "[Alice(Eng,120k), Bob(Eng,100k), Cara(HR,85k)]",
+        "input": [[
+          { "name": "Alice", "department": "Eng", "salary": 120000, "skills": [] },
+          { "name": "Bob", "department": "Eng", "salary": 100000, "skills": [] },
+          { "name": "Cara", "department": "HR", "salary": 85000, "skills": [] }
+        ]],
+        "expectedDisplay": "{Eng=110000.00, HR=85000.00}"
+      },
+      {
+        "name": "Sample 2: Fractional average",
+        "inputDisplay": "[A(Data,100), B(Data,100), C(Data,200)]",
+        "input": [[
+          { "name": "A", "department": "Data", "salary": 100, "skills": [] },
+          { "name": "B", "department": "Data", "salary": 100, "skills": [] },
+          { "name": "C", "department": "Data", "salary": 200, "skills": [] }
+        ]],
+        "expectedDisplay": "{Data=133.33}"
+      }
+    ],
+    "hidden_tests": [
+      {
+        "name": "Hidden 1: Empty list",
+        "inputDisplay": "[]",
+        "input": [[]],
+        "expectedDisplay": "{}"
+      },
+      {
+        "name": "Hidden 2: Single employee",
+        "inputDisplay": "[Solo(QA,72500.5)]",
+        "input": [[
+          { "name": "Solo", "department": "QA", "salary": 72500.5, "skills": [] }
+        ]],
+        "expectedDisplay": "{QA=72500.50}"
+      },
+      {
+        "name": "Hidden 3: Alphabetical department ordering",
+        "inputDisplay": "[Z(Ops,90k), A(Design,100k), B(Eng,120k)]",
+        "input": [[
+          { "name": "Z", "department": "Ops", "salary": 90000, "skills": [] },
+          { "name": "A", "department": "Design", "salary": 100000, "skills": [] },
+          { "name": "B", "department": "Eng", "salary": 120000, "skills": [] }
+        ]],
+        "expectedDisplay": "{Design=100000.00, Eng=120000.00, Ops=90000.00}"
+      }
+    ],
+    "reference_solution": "public static Map<String, Double> averageSalaryByDept(List<Employee> employees) {\n    return employees.stream()\n        .collect(Collectors.groupingBy(\n            Employee::department,\n            TreeMap::new,\n            Collectors.averagingDouble(Employee::salary)\n        ));\n}",
+    "complexity_note": "Time: O(n log d) where d is distinct departments in TreeMap. Space: O(d)."
+  },
+  {
+    "id": "highest-paid-per-dept",
+    "title": "Highest Paid Employee per Department",
+    "category": "OBJECTS",
+    "difficulty": "HARD",
+    "description": "Given a `List<Employee>`, return a `Map<String, String>` mapping each department (sorted alphabetically via `TreeMap`) to the `name` of its highest-paid employee. If two employees in the same department tie for top salary, choose the alphabetically earlier name.",
+    "method_signature": "public static Map<String, String> highestPaidByDept(List<Employee> employees)",
+    "setup_code": "record Employee(String name, String department, double salary, List<String> skills) {}",
+    "hint": "Collectors.groupingBy + Collectors.collectingAndThen + Collectors.maxBy",
+    "harness_config": {
+      "methodName": "highestPaidByDept",
+      "paramTypes": ["List<Employee>"],
+      "returnType": "Map<String, String>",
+      "orderSensitive": true,
+      "customInputExample": "[{\"name\":\"Alice\",\"department\":\"Eng\",\"salary\":135000,\"skills\":[]},{\"name\":\"Bob\",\"department\":\"Eng\",\"salary\":120000,\"skills\":[]},{\"name\":\"Cara\",\"department\":\"HR\",\"salary\":92000,\"skills\":[]}]"
+    },
+    "sample_tests": [
+      {
+        "name": "Sample 1: Clear winners per department",
+        "inputDisplay": "[Alice(Eng,135k), Bob(Eng,120k), Cara(HR,92k)]",
+        "input": [[
+          { "name": "Alice", "department": "Eng", "salary": 135000, "skills": [] },
+          { "name": "Bob", "department": "Eng", "salary": 120000, "skills": [] },
+          { "name": "Cara", "department": "HR", "salary": 92000, "skills": [] }
+        ]],
+        "expectedDisplay": "{Eng=Alice, HR=Cara}"
+      },
+      {
+        "name": "Sample 2: Salary tie broken alphabetically",
+        "inputDisplay": "[Zara(Eng,150k), Aaron(Eng,150k)]",
+        "input": [[
+          { "name": "Zara", "department": "Eng", "salary": 150000, "skills": [] },
+          { "name": "Aaron", "department": "Eng", "salary": 150000, "skills": [] }
+        ]],
+        "expectedDisplay": "{Eng=Aaron}"
+      }
+    ],
+    "hidden_tests": [
+      {
+        "name": "Hidden 1: Empty list",
+        "inputDisplay": "[]",
+        "input": [[]],
+        "expectedDisplay": "{}"
+      },
+      {
+        "name": "Hidden 2: Single employee",
+        "inputDisplay": "[Nina(Legal,140k)]",
+        "input": [[
+          { "name": "Nina", "department": "Legal", "salary": 140000, "skills": [] }
+        ]],
+        "expectedDisplay": "{Legal=Nina}"
+      },
+      {
+        "name": "Hidden 3: Multiple departments with ties",
+        "inputDisplay": "[Mark(Sales,90k), Anna(Sales,90k), Tom(Ops,80k), Ben(Ops,110k)]",
+        "input": [[
+          { "name": "Mark", "department": "Sales", "salary": 90000, "skills": [] },
+          { "name": "Anna", "department": "Sales", "salary": 90000, "skills": [] },
+          { "name": "Tom", "department": "Ops", "salary": 80000, "skills": [] },
+          { "name": "Ben", "department": "Ops", "salary": 110000, "skills": [] }
+        ]],
+        "expectedDisplay": "{Ops=Ben, Sales=Anna}"
+      }
+    ],
+    "reference_solution": "public static Map<String, String> highestPaidByDept(List<Employee> employees) {\n    Comparator<Employee> bestEmployee = Comparator.comparingDouble(Employee::salary)\n        .thenComparing(Employee::name, Comparator.reverseOrder());\n    return employees.stream()\n        .collect(Collectors.groupingBy(\n            Employee::department,\n            TreeMap::new,\n            Collectors.collectingAndThen(\n                Collectors.maxBy(bestEmployee),\n                opt -> opt.map(Employee::name).orElse(\"\")\n            )\n        ));\n}",
+    "complexity_note": "Time: O(n log d) single stream pipeline with maxBy downstream reduction. Space: O(d)."
+  },
+  {
+    "id": "customer-total-spend",
+    "title": "High-Value Customer Total Spend",
+    "category": "OBJECTS",
+    "difficulty": "MEDIUM",
+    "description": "Given a `List<Order>` and a `double threshold`, sum the total spend (`order.total()`) per customer and return a `Map<String, Double>` sorted alphabetically by customer name (`TreeMap`) containing ONLY customers whose total spend is strictly greater than `threshold`.",
+    "method_signature": "public static Map<String, Double> highValueCustomers(List<Order> orders, double threshold)",
+    "setup_code": "record Order(String id, String customer, List<String> items, double total) {}",
+    "hint": "Collectors.groupingBy + Collectors.summingDouble + filter + Collectors.toMap(TreeMap::new)",
+    "harness_config": {
+      "methodName": "highValueCustomers",
+      "paramTypes": ["List<Order>", "double"],
+      "returnType": "Map<String, Double>",
+      "orderSensitive": true,
+      "customInputExample": "[[{\"id\":\"O1\",\"customer\":\"Alice\",\"items\":[\"Laptop\"],\"total\":1200},{\"id\":\"O2\",\"customer\":\"Bob\",\"items\":[\"Mouse\"],\"total\":40},{\"id\":\"O3\",\"customer\":\"Alice\",\"items\":[\"Hub\"],\"total\":80}], 500]"
+    },
+    "sample_tests": [
+      {
+        "name": "Sample 1: Filter above threshold",
+        "inputDisplay": "orders=[Alice:1200, Bob:40, Alice:80], threshold=500",
+        "input": [[
+          { "id": "O1", "customer": "Alice", "items": ["Laptop"], "total": 1200 },
+          { "id": "O2", "customer": "Bob", "items": ["Mouse"], "total": 40 },
+          { "id": "O3", "customer": "Alice", "items": ["Hub"], "total": 80 }
+        ], 500],
+        "expectedDisplay": "{Alice=1280.00}"
+      },
+      {
+        "name": "Sample 2: Exact threshold excluded (strict >)",
+        "inputDisplay": "orders=[Cara:100, Dan:100.5], threshold=100",
+        "input": [[
+          { "id": "O1", "customer": "Cara", "items": ["Book"], "total": 100 },
+          { "id": "O2", "customer": "Dan", "items": ["Lamp"], "total": 100.5 }
+        ], 100],
+        "expectedDisplay": "{Dan=100.50}"
+      }
+    ],
+    "hidden_tests": [
+      {
+        "name": "Hidden 1: Empty orders",
+        "inputDisplay": "orders=[], threshold=10",
+        "input": [[], 10],
+        "expectedDisplay": "{}"
+      },
+      {
+        "name": "Hidden 2: Single order below threshold",
+        "inputDisplay": "orders=[Eva:25], threshold=50",
+        "input": [[
+          { "id": "O1", "customer": "Eva", "items": ["Pen"], "total": 25 }
+        ], 50],
+        "expectedDisplay": "{}"
+      },
+      {
+        "name": "Hidden 3: Multiple qualifying customers sorted alphabetically",
+        "inputDisplay": "orders=[Zoe:200, Amy:150, Amy:100, Leo:50], threshold=199",
+        "input": [[
+          { "id": "O1", "customer": "Zoe", "items": ["Chair"], "total": 200 },
+          { "id": "O2", "customer": "Amy", "items": ["Desk"], "total": 150 },
+          { "id": "O3", "customer": "Amy", "items": ["Mat"], "total": 100 },
+          { "id": "O4", "customer": "Leo", "items": ["Cable"], "total": 50 }
+        ], 199],
+        "expectedDisplay": "{Amy=250.00, Zoe=200.00}"
+      }
+    ],
+    "reference_solution": "public static Map<String, Double> highValueCustomers(List<Order> orders, double threshold) {\n    return orders.stream()\n        .collect(Collectors.groupingBy(Order::customer, Collectors.summingDouble(Order::total)))\n        .entrySet().stream()\n        .filter(e -> e.getValue() > threshold)\n        .collect(Collectors.toMap(\n            Map.Entry::getKey,\n            Map.Entry::getValue,\n            (a, b) -> a,\n            TreeMap::new\n        ));\n}",
+    "complexity_note": "Time: O(n + c log c) where c is distinct customers. Space: O(c)."
+  },
+  {
+    "id": "unique-sorted-skills",
+    "title": "Extract Unique Sorted Skills",
+    "category": "FLATMAP",
+    "difficulty": "EASY",
+    "description": "Given a `List<Employee>`, flatten all employee `skills` lists into a single stream, normalize each skill to lowercase (`toLowerCase`), remove duplicates, and return them sorted alphabetically as a `List<String>`.",
+    "method_signature": "public static List<String> uniqueSortedSkills(List<Employee> employees)",
+    "setup_code": "record Employee(String name, String department, double salary, List<String> skills) {}",
+    "hint": "flatMap + map(String::toLowerCase) + distinct() + sorted()",
+    "harness_config": {
+      "methodName": "uniqueSortedSkills",
+      "paramTypes": ["List<Employee>"],
+      "returnType": "List<String>",
+      "orderSensitive": true,
+      "customInputExample": "[{\"name\":\"Alice\",\"department\":\"Eng\",\"salary\":120000,\"skills\":[\"Java\",\"SQL\"]},{\"name\":\"Bob\",\"department\":\"Eng\",\"salary\":110000,\"skills\":[\"java\",\"Docker\",\"AWS\"]}]"
+    },
+    "sample_tests": [
+      {
+        "name": "Sample 1: Deduplicate case-insensitively and sort",
+        "inputDisplay": "[Alice:[Java, SQL], Bob:[java, Docker, AWS]]",
+        "input": [[
+          { "name": "Alice", "department": "Eng", "salary": 120000, "skills": ["Java", "SQL"] },
+          { "name": "Bob", "department": "Eng", "salary": 110000, "skills": ["java", "Docker", "AWS"] }
+        ]],
+        "expectedDisplay": "[aws, docker, java, sql]"
+      },
+      {
+        "name": "Sample 2: Employee with empty skills list",
+        "inputDisplay": "[Cara:[], Dan:[Rust, Go]]",
+        "input": [[
+          { "name": "Cara", "department": "Eng", "salary": 100000, "skills": [] },
+          { "name": "Dan", "department": "Eng", "salary": 100000, "skills": ["Rust", "Go"] }
+        ]],
+        "expectedDisplay": "[go, rust]"
+      }
+    ],
+    "hidden_tests": [
+      {
+        "name": "Hidden 1: Empty employee list",
+        "inputDisplay": "[]",
+        "input": [[]],
+        "expectedDisplay": "[]"
+      },
+      {
+        "name": "Hidden 2: Single employee with duplicate skills",
+        "inputDisplay": "[Solo:[Java, JAVA, java]]",
+        "input": [[
+          { "name": "Solo", "department": "Eng", "salary": 90000, "skills": ["Java", "JAVA", "java"] }
+        ]],
+        "expectedDisplay": "[java]"
+      },
+      {
+        "name": "Hidden 3: All employees have empty skills",
+        "inputDisplay": "[A:[], B:[]]",
+        "input": [[
+          { "name": "A", "department": "HR", "salary": 70000, "skills": [] },
+          { "name": "B", "department": "HR", "salary": 75000, "skills": [] }
+        ]],
+        "expectedDisplay": "[]"
+      }
+    ],
+    "reference_solution": "public static List<String> uniqueSortedSkills(List<Employee> employees) {\n    return employees.stream()\n        .flatMap(e -> e.skills().stream())\n        .map(String::toLowerCase)\n        .distinct()\n        .sorted()\n        .toList();\n}",
+    "complexity_note": "Time: O(S + U log U) where S is total skill entries and U is unique skills. Space: O(U)."
+  },
+  {
+    "id": "skill-frequency-map",
+    "title": "Skill Demand Frequency Across Team",
+    "category": "FLATMAP",
+    "difficulty": "MEDIUM",
+    "description": "Given a `List<Employee>`, count how many distinct employees possess each skill (ignore duplicate skill entries within the same employee's `skills` list, case-sensitive). Return a `Map<String, Long>` sorted alphabetically by skill name (`TreeMap`).",
+    "method_signature": "public static Map<String, Long> skillDemand(List<Employee> employees)",
+    "setup_code": "record Employee(String name, String department, double salary, List<String> skills) {}",
+    "hint": "flatMap(e -> e.skills().stream().distinct()) + Collectors.groupingBy(TreeMap::new)",
+    "harness_config": {
+      "methodName": "skillDemand",
+      "paramTypes": ["List<Employee>"],
+      "returnType": "Map<String, Long>",
+      "orderSensitive": true,
+      "customInputExample": "[{\"name\":\"Alice\",\"department\":\"Eng\",\"salary\":120000,\"skills\":[\"Java\",\"SQL\",\"Java\"]},{\"name\":\"Bob\",\"department\":\"Eng\",\"salary\":110000,\"skills\":[\"Java\",\"Go\"]}]"
+    },
+    "sample_tests": [
+      {
+        "name": "Sample 1: Deduplicate per employee before counting",
+        "inputDisplay": "[Alice:[Java, SQL, Java], Bob:[Java, Go]]",
+        "input": [[
+          { "name": "Alice", "department": "Eng", "salary": 120000, "skills": ["Java", "SQL", "Java"] },
+          { "name": "Bob", "department": "Eng", "salary": 110000, "skills": ["Java", "Go"] }
+        ]],
+        "expectedDisplay": "{Go=1, Java=2, SQL=1}"
+      },
+      {
+        "name": "Sample 2: Shared skills across team",
+        "inputDisplay": "[A:[K8s, AWS], B:[K8s], C:[AWS, K8s]]",
+        "input": [[
+          { "name": "A", "department": "Ops", "salary": 100000, "skills": ["K8s", "AWS"] },
+          { "name": "B", "department": "Ops", "salary": 100000, "skills": ["K8s"] },
+          { "name": "C", "department": "Ops", "salary": 100000, "skills": ["AWS", "K8s"] }
+        ]],
+        "expectedDisplay": "{AWS=2, K8s=3}"
+      }
+    ],
+    "hidden_tests": [
+      {
+        "name": "Hidden 1: Empty list",
+        "inputDisplay": "[]",
+        "input": [[]],
+        "expectedDisplay": "{}"
+      },
+      {
+        "name": "Hidden 2: Single employee with empty skills",
+        "inputDisplay": "[Solo:[]]",
+        "input": [[
+          { "name": "Solo", "department": "HR", "salary": 80000, "skills": [] }
+        ]],
+        "expectedDisplay": "{}"
+      },
+      {
+        "name": "Hidden 3: Tie counts sorted alphabetically",
+        "inputDisplay": "[A:[Zebra, Alpha], B:[Beta]]",
+        "input": [[
+          { "name": "A", "department": "Eng", "salary": 100000, "skills": ["Zebra", "Alpha"] },
+          { "name": "B", "department": "Eng", "salary": 100000, "skills": ["Beta"] }
+        ]],
+        "expectedDisplay": "{Alpha=1, Beta=1, Zebra=1}"
+      }
+    ],
+    "reference_solution": "public static Map<String, Long> skillDemand(List<Employee> employees) {\n    return employees.stream()\n        .flatMap(e -> e.skills().stream().distinct())\n        .collect(Collectors.groupingBy(\n            Function.identity(),\n            TreeMap::new,\n            Collectors.counting()\n        ));\n}",
+    "complexity_note": "Time: O(S log U) where S is total skills and U is unique skills. Space: O(U)."
+  },
+  {
+    "id": "order-items-by-customer",
+    "title": "Distinct Sorted Items Ordered by Customer",
+    "category": "FLATMAP",
+    "difficulty": "HARD",
+    "description": "Given a `List<Order>`, map each customer (sorted alphabetically via `TreeMap`) to a sorted `List<String>` of all distinct items they have ordered across all their orders.",
+    "method_signature": "public static Map<String, List<String>> itemsByCustomer(List<Order> orders)",
+    "setup_code": "record Order(String id, String customer, List<String> items, double total) {}",
+    "hint": "Collectors.groupingBy + Collectors.flatMapping + Collectors.collectingAndThen(TreeSet::new)",
+    "harness_config": {
+      "methodName": "itemsByCustomer",
+      "paramTypes": ["List<Order>"],
+      "returnType": "Map<String, List<String>>",
+      "orderSensitive": true,
+      "customInputExample": "[{\"id\":\"O1\",\"customer\":\"Alice\",\"items\":[\"Pen\",\"Book\"],\"total\":30},{\"id\":\"O2\",\"customer\":\"Alice\",\"items\":[\"Book\",\"Desk\"],\"total\":120},{\"id\":\"O3\",\"customer\":\"Bob\",\"items\":[\"Lamp\"],\"total\":45}]"
+    },
+    "sample_tests": [
+      {
+        "name": "Sample 1: Merge & deduplicate items across orders",
+        "inputDisplay": "[Alice:[Pen,Book], Alice:[Book,Desk], Bob:[Lamp]]",
+        "input": [[
+          { "id": "O1", "customer": "Alice", "items": ["Pen", "Book"], "total": 30 },
+          { "id": "O2", "customer": "Alice", "items": ["Book", "Desk"], "total": 120 },
+          { "id": "O3", "customer": "Bob", "items": ["Lamp"], "total": 45 }
+        ]],
+        "expectedDisplay": "{Alice=[Book, Desk, Pen], Bob=[Lamp]}"
+      },
+      {
+        "name": "Sample 2: Customer with empty item order",
+        "inputDisplay": "[Zoe:[], Amy:[Mug, Cup]]",
+        "input": [[
+          { "id": "O1", "customer": "Zoe", "items": [], "total": 0 },
+          { "id": "O2", "customer": "Amy", "items": ["Mug", "Cup"], "total": 20 }
+        ]],
+        "expectedDisplay": "{Amy=[Cup, Mug], Zoe=[]}"
+      }
+    ],
+    "hidden_tests": [
+      {
+        "name": "Hidden 1: Empty order list",
+        "inputDisplay": "[]",
+        "input": [[]],
+        "expectedDisplay": "{}"
+      },
+      {
+        "name": "Hidden 2: Single order with duplicate items",
+        "inputDisplay": "[Solo:[Apple, Apple, Banana]]",
+        "input": [[
+          { "id": "O1", "customer": "Solo", "items": ["Apple", "Apple", "Banana"], "total": 10 }
+        ]],
+        "expectedDisplay": "{Solo=[Apple, Banana]}"
+      },
+      {
+        "name": "Hidden 3: Multiple orders reversing alphabetical order",
+        "inputDisplay": "[Dan:[Z], Dan:[A], Ben:[M, B]]",
+        "input": [[
+          { "id": "O1", "customer": "Dan", "items": ["Z"], "total": 5 },
+          { "id": "O2", "customer": "Dan", "items": ["A"], "total": 5 },
+          { "id": "O3", "customer": "Ben", "items": ["M", "B"], "total": 10 }
+        ]],
+        "expectedDisplay": "{Ben=[B, M], Dan=[A, Z]}"
+      }
+    ],
+    "reference_solution": "public static Map<String, List<String>> itemsByCustomer(List<Order> orders) {\n    return orders.stream()\n        .collect(Collectors.groupingBy(\n            Order::customer,\n            TreeMap::new,\n            Collectors.flatMapping(\n                o -> o.items().stream(),\n                Collectors.collectingAndThen(\n                    Collectors.toCollection(TreeSet::new),\n                    ArrayList::new\n                )\n            )\n        ));\n}",
+    "complexity_note": "Time: O(I log U) where I is total items and U is unique items per customer. Space: O(U)."
+  }
+]
