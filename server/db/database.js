@@ -40,6 +40,7 @@ function createMemoryStore() {
       reference_solution: p.reference_solution,
       complexity_note: p.complexity_note,
       harness_config_json: JSON.stringify(p.harness_config),
+      twist_json: JSON.stringify(p.twist || null),
     });
   }
 
@@ -204,7 +205,8 @@ function createSqliteStore(Database) {
       hidden_tests_json TEXT NOT NULL,
       reference_solution TEXT NOT NULL,
       complexity_note TEXT NOT NULL,
-      harness_config_json TEXT NOT NULL
+      harness_config_json TEXT NOT NULL,
+      twist_json TEXT NOT NULL DEFAULT 'null'
     );
 
     CREATE TABLE IF NOT EXISTS user_progress (
@@ -235,15 +237,22 @@ function createSqliteStore(Database) {
   `);
 
   const problems = loadSeedProblems();
+
+  // Migrate existing local SQLite databases that predate twist_json
+  const cols = db.prepare('PRAGMA table_info(problems)').all();
+  if (!cols.some((c) => c.name === 'twist_json')) {
+    db.exec("ALTER TABLE problems ADD COLUMN twist_json TEXT NOT NULL DEFAULT 'null'");
+  }
+
   const upsert = db.prepare(`
     INSERT INTO problems (
       id, title, category, difficulty, description, method_signature,
       setup_code, hint, sample_tests_json, hidden_tests_json,
-      reference_solution, complexity_note, harness_config_json
+      reference_solution, complexity_note, harness_config_json, twist_json
     ) VALUES (
       @id, @title, @category, @difficulty, @description, @method_signature,
       @setup_code, @hint, @sample_tests_json, @hidden_tests_json,
-      @reference_solution, @complexity_note, @harness_config_json
+      @reference_solution, @complexity_note, @harness_config_json, @twist_json
     )
     ON CONFLICT(id) DO UPDATE SET
       title = excluded.title,
@@ -257,7 +266,8 @@ function createSqliteStore(Database) {
       hidden_tests_json = excluded.hidden_tests_json,
       reference_solution = excluded.reference_solution,
       complexity_note = excluded.complexity_note,
-      harness_config_json = excluded.harness_config_json
+      harness_config_json = excluded.harness_config_json,
+      twist_json = excluded.twist_json
   `);
 
   db.transaction((items) => {
@@ -276,6 +286,7 @@ function createSqliteStore(Database) {
         reference_solution: p.reference_solution,
         complexity_note: p.complexity_note,
         harness_config_json: JSON.stringify(p.harness_config),
+        twist_json: JSON.stringify(p.twist || null),
       });
     }
   })(problems);
@@ -471,5 +482,6 @@ export function hydrateProblemRow(row) {
     sample_tests: JSON.parse(row.sample_tests_json),
     hidden_tests: JSON.parse(row.hidden_tests_json),
     harness_config: JSON.parse(row.harness_config_json),
+    twist: row.twist_json ? JSON.parse(row.twist_json) : null,
   };
 }

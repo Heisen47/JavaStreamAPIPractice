@@ -76,21 +76,24 @@ function saveSubmissionLocally(problemId, submitRes, solveSeconds) {
     writeJson(PROGRESS_KEY, progressMap);
   }
 
-  if (submitRes.allPassed && submitRes.reference_solution) {
+  if (submitRes.completed && submitRes.reference_solution) {
     solutionsMap[problemId] = {
       reference_solution: submitRes.reference_solution,
+      twist_reference_solution: submitRes.twist_reference_solution || null,
       complexity_note: submitRes.complexity_note,
     };
     writeJson(SOLUTIONS_KEY, solutionsMap);
   }
 
-  log.push({
-    problem_id: problemId,
-    passed: submitRes.allPassed ? 1 : 0,
-    solve_seconds: Math.round(Number(solveSeconds) || 0),
-    practiced_date: today,
-  });
-  writeJson(LOG_KEY, log.slice(-500));
+  if (submitRes.completed || !submitRes.allPassed) {
+    log.push({
+      problem_id: problemId,
+      passed: submitRes.completed ? 1 : 0,
+      solve_seconds: Math.round(Number(solveSeconds) || 0),
+      practiced_date: today,
+    });
+    writeJson(LOG_KEY, log.slice(-500));
+  }
 }
 
 function mergeProblemWithLocal(problem, progressMap, solutionsMap) {
@@ -102,6 +105,13 @@ function mergeProblemWithLocal(problem, progressMap, solutionsMap) {
     mastery_status: getMasteryStatus(localProg),
     reference_solution: problem.reference_solution || localSol?.reference_solution || null,
     complexity_note: problem.complexity_note || localSol?.complexity_note || null,
+    twist: problem.twist
+      ? {
+          ...problem.twist,
+          reference_solution:
+            problem.twist.reference_solution || localSol?.twist_reference_solution || null,
+        }
+      : null,
   };
 }
 
@@ -355,23 +365,23 @@ export async function fetchProblem(id) {
   return mergeProblemWithLocal(data, progressMap, solutionsMap);
 }
 
-export function runDrill(id, { code, customInput, customExpected }) {
+export function runDrill(id, { code, stage = 'base', customInput, customExpected }) {
   return request(`/drills/${encodeURIComponent(id)}/run`, {
     method: 'POST',
-    body: JSON.stringify({ code, customInput, customExpected }),
+    body: JSON.stringify({ code, stage, customInput, customExpected }),
   });
 }
 
-export async function submitDrill(id, { code, solveSeconds, usedHint }) {
+export async function submitDrill(id, { code, stage = 'base', solveSeconds, usedHint }) {
   const { progressMap } = getLocalStore();
   const priorProgress = progressMap[id] || null;
 
   const result = await request(`/drills/${encodeURIComponent(id)}/submit`, {
     method: 'POST',
-    body: JSON.stringify({ code, solveSeconds, usedHint, priorProgress }),
+    body: JSON.stringify({ code, stage, solveSeconds, usedHint, priorProgress }),
   });
 
-  if (result.storageMode === 'memory') {
+  if (result.storageMode === 'memory' && (result.completed || !result.allPassed)) {
     saveSubmissionLocally(id, result, solveSeconds);
     const { log } = getLocalStore();
     const today = formatDateISO();

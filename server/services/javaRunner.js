@@ -835,7 +835,40 @@ async function executeLocalJava({ toolchain, problem, userCode, testCases }) {
   }
 }
 
-export async function executeJavaSolution({ problem, userCode, testCases }) {
+/**
+ * Banned-Operator Gate (for Interview Twist mode):
+ * Rejects specified operator/collector names so the user proves fluency with alternative Stream APIs.
+ */
+export function checkBannedOperators(userCode, bannedOperators = []) {
+  if (!Array.isArray(bannedOperators) || bannedOperators.length === 0) return [];
+  const sanitized = stripJavaCommentsAndStrings(userCode || '');
+  const lines = sanitized.split('\n');
+  const violations = [];
+
+  for (const op of bannedOperators) {
+    const escaped = op.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const isWordOnly = /^[A-Za-z0-9_]+$/.test(op);
+    const regex = isWordOnly ? new RegExp(`\\b${escaped}\\b`) : new RegExp(escaped);
+
+    for (let idx = 0; idx < lines.length; idx++) {
+      if (regex.test(lines[idx])) {
+        violations.push(
+          `Line ${idx + 1}: Interview Twist Constraint Violation — \`${op}\` is banned for this twist. Solve using an alternative Stream API operator.`
+        );
+      }
+    }
+  }
+
+  return violations;
+}
+
+export async function executeJavaSolution({
+  problem,
+  userCode,
+  testCases,
+  bannedOperators = [],
+  harnessConfig = null,
+}) {
   // 1. Stream-Only Gate (reject imperative loops immediately)
   const gateViolations = checkStreamOnlyGate(userCode);
   if (gateViolations.length > 0) {
@@ -849,9 +882,26 @@ export async function executeJavaSolution({ problem, userCode, testCases }) {
     };
   }
 
+  // 2. Banned-Operator Gate (for Interview Twist constraints)
+  const bannedViolations = checkBannedOperators(userCode, bannedOperators);
+  if (bannedViolations.length > 0) {
+    return {
+      compiled: false,
+      compilerErrors: bannedViolations,
+      runtimeError: null,
+      allPassed: false,
+      executionTimeMs: 0,
+      results: [],
+    };
+  }
+
+  const effectiveProblem = harnessConfig
+    ? { ...problem, harness_config: harnessConfig }
+    : problem;
+
   const toolchain = await resolveJavaToolchain();
   if (toolchain.mode === 'local') {
-    return executeLocalJava({ toolchain, problem, userCode, testCases });
+    return executeLocalJava({ toolchain, problem: effectiveProblem, userCode, testCases });
   }
-  return executeRemoteJava({ problem, userCode, testCases });
+  return executeRemoteJava({ problem: effectiveProblem, userCode, testCases });
 }

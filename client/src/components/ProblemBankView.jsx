@@ -129,6 +129,13 @@ export default function ProblemBankView({
                     progress: res.progress || prev.progress,
                     reference_solution: res.reference_solution || prev.reference_solution,
                     complexity_note: res.complexity_note || prev.complexity_note,
+                    twist: prev.twist
+                      ? {
+                          ...prev.twist,
+                          reference_solution:
+                            res.twist_reference_solution || prev.twist.reference_solution,
+                        }
+                      : null,
                   }
                 : prev
             );

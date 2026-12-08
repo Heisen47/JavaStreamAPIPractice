@@ -17,7 +17,7 @@ function buildStarterCode(problem) {
   return `${problem.method_signature} {\n    // Write your Java Stream API solution here (no for/while loops)\n    return null;\n}`;
 }
 
-function serializeProblemForClient(row, progressRow) {
+export function serializeProblemForClient(row, progressRow) {
   const hydrated = hydrateProblemRow(row);
   const masteryStatus = getMasteryStatus(progressRow);
   const alreadySolved = (progressRow?.repetitions ?? 0) > 0;
@@ -42,6 +42,22 @@ function serializeProblemForClient(row, progressRow) {
     param_types: hydrated.harness_config.paramTypes,
     reference_solution: alreadySolved ? hydrated.reference_solution : null,
     complexity_note: alreadySolved ? hydrated.complexity_note : null,
+    twist: hydrated.twist
+      ? {
+          title: hydrated.twist.title,
+          badge: hydrated.twist.badge,
+          description: hydrated.twist.description,
+          hint: hydrated.twist.hint,
+          banned_operators: hydrated.twist.banned_operators || [],
+          sample_tests: hydrated.twist.sample_tests.map((t) => ({
+            name: t.name,
+            inputDisplay: t.inputDisplay,
+            expectedDisplay: t.expectedDisplay,
+          })),
+          hidden_test_count: hydrated.twist.hidden_tests.length,
+          reference_solution: alreadySolved ? hydrated.twist.reference_solution : null,
+        }
+      : null,
     mastery_status: masteryStatus,
     progress: progressRow
       ? {
@@ -279,10 +295,11 @@ router.get('/dashboard', async (req, res, next) => {
 
 /**
  * POST /api/drills/:id/run
+ * Runs sample tests (+ optional custom input) for either `base` or `twist` stage.
  */
 router.post('/:id/run', async (req, res) => {
   const { id } = req.params;
-  const { code, customInput, customExpected } = req.body || {};
+  const { code, stage = 'base', customInput, customExpected } = req.body || {};
 
   if (typeof code !== 'string' || code.trim().length === 0) {
     return res.status(400).json({ error: 'Java code is required.' });
@@ -295,15 +312,21 @@ router.post('/:id/run', async (req, res) => {
   }
 
   const problem = hydrateProblemRow(row);
-  const testCases = [...problem.sample_tests];
+  const isTwist = stage === 'twist' && Boolean(problem.twist);
+  const harnessConfig = isTwist
+    ? {
+        ...problem.harness_config,
+        orderSensitive: problem.twist.orderSensitive ?? problem.harness_config.orderSensitive,
+      }
+    : problem.harness_config;
+
+  const testCases = isTwist
+    ? [...problem.twist.sample_tests]
+    : [...problem.sample_tests];
 
   if (typeof customInput === 'string' && customInput.trim().length > 0) {
     try {
-      const customCase = buildCustomTestCase(
-        customInput,
-        customExpected,
-        problem.harness_config
-      );
+      const customCase = buildCustomTestCase(customInput, customExpected, harnessConfig);
       testCases.push(customCase);
     } catch (parseErr) {
       return res.status(400).json({
@@ -322,8 +345,10 @@ router.post('/:id/run', async (req, res) => {
       problem,
       userCode: code,
       testCases,
+      bannedOperators: isTwist ? problem.twist.banned_operators || [] : [],
+      harnessConfig,
     });
-    return res.json(execution);
+    return res.json({ ...execution, stage: isTwist ? 'twist' : 'base' });
   } catch (err) {
     return res.status(500).json({
       compiled: false,
@@ -338,10 +363,19 @@ router.post('/:id/run', async (req, res) => {
 
 /**
  * POST /api/drills/:id/submit
+ * Mandatory 2-Stage Enforcement:
+ * - stage === 'base': passing unlocks Stage 2 (Interview Twist) WITHOUT granting SM-2 credit yet.
+ * - stage === 'twist': passing enforces twist tests + banned operators, updates SM-2, and unlocks both solutions.
  */
 router.post('/:id/submit', async (req, res) => {
   const { id } = req.params;
-  const { code, solveSeconds = 0, usedHint = false, priorProgress = null } = req.body || {};
+  const {
+    code,
+    stage = 'base',
+    solveSeconds = 0,
+    usedHint = false,
+    priorProgress = null,
+  } = req.body || {};
 
   if (typeof code !== 'string' || code.trim().length === 0) {
     return res.status(400).json({ error: 'Java code is required.' });
@@ -354,20 +388,76 @@ router.post('/:id/submit', async (req, res) => {
   }
 
   const problem = hydrateProblemRow(row);
-  const allTestCases = [...problem.sample_tests, ...problem.hidden_tests];
+  const hasTwist = Boolean(problem.twist);
+  const isTwist = stage === 'twist' && hasTwist;
+
+  const harnessConfig = isTwist
+    ? {
+        ...problem.harness_config,
+        orderSensitive: problem.twist.orderSensitive ?? problem.harness_config.orderSensitive,
+      }
+    : problem.harness_config;
+
+  const allTestCases = isTwist
+    ? [...problem.twist.sample_tests, ...problem.twist.hidden_tests]
+    : [...problem.sample_tests, ...problem.hidden_tests];
 
   try {
     const execution = await executeJavaSolution({
       problem,
       userCode: code,
       testCases: allTestCases,
+      bannedOperators: isTwist ? problem.twist.banned_operators || [] : [],
+      harnessConfig,
     });
 
     const nowIso = new Date().toISOString();
     const today = formatDateISO();
     const cleanSolveSeconds = Math.max(0, Math.min(7200, Math.round(Number(solveSeconds) || 0)));
 
-    // In serverless memory mode, honor priorProgress supplied by client localStorage
+    // Stage 1 (Base) with mandatory Twist enabled: passing unlocks Stage 2 only — no SM-2 credit yet!
+    if (!isTwist && hasTwist) {
+      if (execution.allPassed) {
+        return res.json({
+          ...execution,
+          stage: 'base',
+          twistUnlocked: true,
+          completed: false,
+          storageMode: store.mode,
+          reference_solution: null,
+          twist_reference_solution: null,
+          complexity_note: null,
+        });
+      }
+
+      store.logPractice({
+        problemId: id,
+        passed: false,
+        solveSeconds: cleanSolveSeconds,
+        practicedDate: today,
+        createdAt: nowIso,
+      });
+      const updatedProgress = store.recordFailedAttempt({
+        problemId: id,
+        lastAttemptedAt: nowIso,
+      });
+
+      return res.json({
+        ...execution,
+        stage: 'base',
+        twistUnlocked: false,
+        completed: false,
+        storageMode: store.mode,
+        reference_solution: null,
+        twist_reference_solution: null,
+        complexity_note: null,
+        mastery_status: getMasteryStatus(updatedProgress),
+        progress: updatedProgress,
+        streak: calculateStreak(store.getPassedDatesDesc(), today),
+      });
+    }
+
+    // Stage 2 (Twist) — or problem without twist: passing commits SM-2 & unlocks both solutions!
     const existing = store.getProgress(id) || (store.mode === 'memory' ? priorProgress : null);
 
     store.logPractice({
@@ -407,8 +497,12 @@ router.post('/:id/submit', async (req, res) => {
 
       return res.json({
         ...execution,
+        stage: isTwist ? 'twist' : 'base',
+        twistUnlocked: true,
+        completed: true,
         storageMode: store.mode,
         reference_solution: problem.reference_solution,
+        twist_reference_solution: problem.twist?.reference_solution || null,
         complexity_note: problem.complexity_note,
         mastery_status: getMasteryStatus(updatedProgress),
         progress: updatedProgress,
@@ -423,8 +517,12 @@ router.post('/:id/submit', async (req, res) => {
 
     return res.json({
       ...execution,
+      stage: isTwist ? 'twist' : 'base',
+      twistUnlocked: isTwist,
+      completed: false,
       storageMode: store.mode,
       reference_solution: null,
+      twist_reference_solution: null,
       complexity_note: null,
       mastery_status: getMasteryStatus(updatedProgress),
       progress: updatedProgress,

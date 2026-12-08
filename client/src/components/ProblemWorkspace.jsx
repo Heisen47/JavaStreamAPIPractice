@@ -1,10 +1,12 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  Ban,
   CalendarClock,
   CheckCircle2,
   Eye,
   EyeOff,
   Lightbulb,
+  Lock,
   Maximize2,
   Minimize2,
   Pause,
@@ -14,6 +16,7 @@ import {
   ShieldAlert,
   Sparkles,
   Timer,
+  Zap,
 } from 'lucide-react';
 import { runDrill, submitDrill } from '../api/client.js';
 import CodeEditor from './CodeEditor.jsx';
@@ -55,11 +58,11 @@ function formatTimer(seconds) {
 }
 
 /**
- * Editorial prose renderer: turns `backticks` into tactile inline monospace tokens.
+ * Render editorial prose supporting inline `code` and **bold** spans.
  */
 function renderDescription(text) {
-  const parts = String(text || '').split(/(`[^`]+`)/g);
-  return parts.map((part, idx) => {
+  const tokens = String(text || '').split(/(`[^`]+`|\*\*[^*]+\*\*)/g);
+  return tokens.map((part, idx) => {
     if (part.startsWith('`') && part.endsWith('`')) {
       return (
         <code
@@ -68,6 +71,13 @@ function renderDescription(text) {
         >
           {part.slice(1, -1)}
         </code>
+      );
+    }
+    if (part.startsWith('**') && part.endsWith('**')) {
+      return (
+        <strong key={idx} className="font-semibold text-[var(--ink-primary)]">
+          {part.slice(2, -2)}
+        </strong>
       );
     }
     return <React.Fragment key={idx}>{part}</React.Fragment>;
@@ -82,6 +92,7 @@ export default function ProblemWorkspace({
   onToggleFocus,
 }) {
   const storageKey = `streamdrill_draft_${problem.id}`;
+  const hasTwist = Boolean(problem.twist);
 
   const [code, setCode] = useState(() => {
     try {
@@ -90,6 +101,13 @@ export default function ProblemWorkspace({
       return problem.starter_code;
     }
   });
+
+  // Mandatory 2-Stage state: 'base' -> 'twist'
+  const [stage, setStage] = useState('base');
+  const [basePassed, setBasePassed] = useState(false);
+  const [twistPassed, setTwistPassed] = useState(false);
+  const [viewingPromptStage, setViewingPromptStage] = useState('base');
+
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [timerPaused, setTimerPaused] = useState(false);
   const [showHint, setShowHint] = useState(false);
@@ -106,7 +124,8 @@ export default function ProblemWorkspace({
   const [revealedSolution, setRevealedSolution] = useState(
     problem.reference_solution
       ? {
-          code: problem.reference_solution,
+          baseCode: problem.reference_solution,
+          twistCode: problem.twist?.reference_solution || null,
           complexity: problem.complexity_note,
           nextReviewDate: problem.progress?.next_review_date || null,
           intervalDays: problem.progress?.interval_days || null,
@@ -114,6 +133,7 @@ export default function ProblemWorkspace({
       : null
   );
   const [showRefCode, setShowRefCode] = useState(false);
+  const [refTab, setRefTab] = useState('base');
 
   const elapsedRef = useRef(elapsedSeconds);
   useEffect(() => {
@@ -128,6 +148,10 @@ export default function ProblemWorkspace({
       saved = null;
     }
     setCode(saved || problem.starter_code);
+    setStage('base');
+    setBasePassed(false);
+    setTwistPassed(false);
+    setViewingPromptStage('base');
     setElapsedSeconds(0);
     setTimerPaused(false);
     setShowHint(false);
@@ -140,7 +164,8 @@ export default function ProblemWorkspace({
     setRevealedSolution(
       problem.reference_solution
         ? {
-            code: problem.reference_solution,
+            baseCode: problem.reference_solution,
+            twistCode: problem.twist?.reference_solution || null,
             complexity: problem.complexity_note,
             nextReviewDate: problem.progress?.next_review_date || null,
             intervalDays: problem.progress?.interval_days || null,
@@ -148,6 +173,7 @@ export default function ProblemWorkspace({
         : null
     );
     setShowRefCode(false);
+    setRefTab('base');
   }, [problem.id]);
 
   useEffect(() => {
@@ -174,6 +200,7 @@ export default function ProblemWorkspace({
       try {
         const payload = {
           code,
+          stage,
           customInput: includeCustom ? customInput : undefined,
           customExpected: includeCustom ? customExpected : undefined,
         };
@@ -198,7 +225,7 @@ export default function ProblemWorkspace({
         setIsRunning(false);
       }
     },
-    [code, customInput, customExpected, isRunning, problem.id]
+    [code, stage, customInput, customExpected, isRunning, problem.id]
   );
 
   const handleSubmit = useCallback(async () => {
@@ -208,6 +235,7 @@ export default function ProblemWorkspace({
     try {
       const result = await submitDrill(problem.id, {
         code,
+        stage,
         solveSeconds: elapsedRef.current,
         usedHint,
       });
@@ -219,15 +247,29 @@ export default function ProblemWorkspace({
         setConsoleTab('results');
       }
 
-      if (result.allPassed) {
+      // Stage 1 passed -> forcefully advance to Stage 2 (Mandatory Interview Twist)
+      if (stage === 'base' && result.twistUnlocked && !result.completed && hasTwist) {
+        setBasePassed(true);
+        setStage('twist');
+        setViewingPromptStage('twist');
+        setShowHint(false);
+        return;
+      }
+
+      // Stage 2 passed -> full completion, SM-2 scheduled, both solutions unlocked
+      if (result.completed) {
+        setBasePassed(true);
+        setTwistPassed(true);
         setTimerPaused(true);
         setRevealedSolution({
-          code: result.reference_solution,
+          baseCode: result.reference_solution,
+          twistCode: result.twist_reference_solution || null,
           complexity: result.complexity_note,
           nextReviewDate: result.progress?.next_review_date || null,
           intervalDays: result.progress?.interval_days || null,
         });
         setShowRefCode(true);
+        setRefTab(hasTwist ? 'twist' : 'base');
         onSolved?.(problem.id, result);
       }
     } catch (err) {
@@ -243,7 +285,7 @@ export default function ProblemWorkspace({
     } finally {
       setIsRunning(false);
     }
-  }, [code, isRunning, onSolved, problem.id, usedHint]);
+  }, [code, stage, hasTwist, isRunning, onSolved, problem.id, usedHint]);
 
   useEffect(() => {
     function onKeyDown(e) {
@@ -274,16 +316,103 @@ export default function ProblemWorkspace({
     }
   }
 
+  const isViewingTwist = viewingPromptStage === 'twist' && hasTwist;
+  const activeSamples = isViewingTwist ? problem.twist.sample_tests : problem.sample_tests;
+  const activeHiddenCount = isViewingTwist
+    ? problem.twist.hidden_test_count
+    : problem.hidden_test_count;
+  const activeHint = isViewingTwist ? problem.twist.hint : problem.hint;
+  const activeBannedOps = stage === 'twist' && hasTwist ? problem.twist.banned_operators || [] : [];
+
   return (
     <div
       className={`paper-card grid min-h-[620px] grid-cols-1 overflow-hidden rounded-xl lg:grid-cols-12 ${
         focusMode ? 'h-[calc(100vh-5.25rem)]' : 'h-[calc(100vh-8.5rem)]'
       }`}
     >
-      {/* Left Pane: Editorial Reading Spec */}
+      {/* Left Pane: 2-Stage Stepper + Editorial Reading Spec */}
       <div className="flex flex-col overflow-y-auto border-b border-[var(--border-hairline)] bg-[var(--bg-surface)] px-6 py-5 lg:col-span-5 lg:border-r lg:border-b-0">
+        {/* Mandatory 2-Stage Interview Stepper */}
+        {hasTwist && (
+          <div className="mb-4 grid grid-cols-2 gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-well)] p-1">
+            <button
+              type="button"
+              onClick={() => setViewingPromptStage('base')}
+              className={`flex items-center justify-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+                viewingPromptStage === 'base'
+                  ? 'bg-[var(--bg-surface)] text-[var(--ink-primary)] ring-1 ring-[var(--border-hairline)]'
+                  : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
+              }`}
+            >
+              {basePassed ? (
+                <CheckCircle2
+                  className="h-3.5 w-3.5 shrink-0"
+                  style={{ color: 'var(--accent-forest)' }}
+                />
+              ) : (
+                <span className="font-mono text-[10px]">1</span>
+              )}
+              <span>Base Drill</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={!basePassed}
+              onClick={() => basePassed && setViewingPromptStage('twist')}
+              className={`flex items-center justify-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-55 ${
+                viewingPromptStage === 'twist'
+                  ? 'bg-[var(--bg-surface)] text-[var(--ink-primary)] ring-1 ring-[var(--border-hairline)]'
+                  : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
+              }`}
+              title={
+                basePassed
+                  ? 'View mandatory Interview Twist'
+                  : 'Pass Stage 1 Submit to unlock the mandatory Interview Twist'
+              }
+            >
+              {twistPassed ? (
+                <CheckCircle2
+                  className="h-3.5 w-3.5 shrink-0"
+                  style={{ color: 'var(--accent-forest)' }}
+                />
+              ) : basePassed ? (
+                <Zap
+                  className="h-3.5 w-3.5 shrink-0"
+                  style={{ color: 'var(--accent-amber)' }}
+                />
+              ) : (
+                <Lock className="h-3 w-3 shrink-0" />
+              )}
+              <span>Interview Twist</span>
+            </button>
+          </div>
+        )}
+
+        {/* Stage 2 Live Interview Callout Banner */}
+        {stage === 'twist' && !twistPassed && hasTwist && (
+          <div
+            className="mb-4 rounded-lg border border-l-[3px] p-3 text-xs"
+            style={{
+              borderColor: 'var(--accent-amber-border)',
+              borderLeftColor: 'var(--accent-amber)',
+              backgroundColor: 'var(--accent-amber-soft)',
+            }}
+          >
+            <div
+              className="mb-0.5 flex items-center gap-1.5 font-semibold"
+              style={{ color: 'var(--accent-amber)' }}
+            >
+              <Zap className="h-3.5 w-3.5" />
+              Stage 1 Passed — Mandatory Interview Twist Active
+            </div>
+            <p className="text-[var(--ink-secondary)]">
+              Mutate your existing code in the editor to satisfy the follow-up constraint below. SM-2 review credit unlocks only after Twist passes.
+            </p>
+          </div>
+        )}
+
         {/* Metadata + Quiet Tabular Stopwatch */}
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <span
               className="rounded border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.06em]"
@@ -297,9 +426,22 @@ export default function ProblemWorkspace({
             >
               {problem.difficulty}
             </span>
-            <span className="rounded border border-[var(--border-hairline)] bg-[var(--bg-well)] px-2 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wider text-[var(--ink-muted)]">
-              {problem.mastery_status}
-            </span>
+            {isViewingTwist && problem.twist.badge ? (
+              <span
+                className="rounded border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider"
+                style={{
+                  borderColor: 'var(--accent-amber-border)',
+                  backgroundColor: 'var(--accent-amber-soft)',
+                  color: 'var(--accent-amber)',
+                }}
+              >
+                {problem.twist.badge}
+              </span>
+            ) : (
+              <span className="rounded border border-[var(--border-hairline)] bg-[var(--bg-well)] px-2 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wider text-[var(--ink-muted)]">
+                {problem.mastery_status}
+              </span>
+            )}
           </div>
 
           <div className="tabular-nums flex items-center gap-1.5 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-well)] px-2.5 py-1 font-mono text-xs text-[var(--ink-primary)]">
@@ -325,25 +467,50 @@ export default function ProblemWorkspace({
         </div>
 
         {/* Title & Effortless Reading Description */}
-        <h2 className="mb-3 text-[21px] font-bold leading-snug tracking-[-0.025em] text-[var(--ink-primary)]">
-          {problem.title}
+        <h2 className="mb-3 text-[20px] font-bold leading-snug tracking-[-0.025em] text-[var(--ink-primary)]">
+          {isViewingTwist ? problem.twist.title : problem.title}
         </h2>
 
-        <p className="mb-6 max-w-prose text-[15px] leading-[1.7] text-[var(--ink-secondary)]">
-          {renderDescription(problem.description)}
+        <p className="mb-5 max-w-prose text-[15px] leading-[1.7] text-[var(--ink-secondary)]">
+          {renderDescription(isViewingTwist ? problem.twist.description : problem.description)}
         </p>
+
+        {/* Banned Operator Alert Box (when Twist enforces an alternative collector) */}
+        {isViewingTwist && (problem.twist.banned_operators || []).length > 0 && (
+          <div
+            className="mb-5 flex items-center gap-2 rounded-lg border px-3.5 py-2.5 text-xs font-semibold"
+            style={{
+              borderColor: 'var(--accent-vermilion-border)',
+              backgroundColor: 'var(--accent-vermilion-soft)',
+              color: 'var(--accent-vermilion)',
+            }}
+          >
+            <Ban className="h-4 w-4 shrink-0" />
+            <span>
+              Banned Operator{problem.twist.banned_operators.length > 1 ? 's' : ''}:{' '}
+              {problem.twist.banned_operators.map((op) => (
+                <code
+                  key={op}
+                  className="mx-1 rounded border border-current/30 bg-[var(--bg-surface)] px-1.5 py-0.5 font-mono"
+                >
+                  {op}
+                </code>
+              ))}
+            </span>
+          </div>
+        )}
 
         {/* Required Method Signature */}
         <div className="mb-5">
           <div className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[var(--ink-muted)]">
-            Method Signature
+            Method Signature {isViewingTwist ? '(Unchanged — Mutate Your Pipeline)' : ''}
           </div>
           <pre className="paper-well overflow-x-auto rounded-lg px-3.5 py-3 font-mono text-[12.5px] font-medium text-[var(--ink-primary)]">
             {problem.method_signature}
           </pre>
         </div>
 
-        {/* Predefined Record (when present) */}
+        {/* Predefined Record */}
         {problem.setup_code && (
           <div className="mb-5">
             <div className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[var(--ink-muted)]">
@@ -366,11 +533,8 @@ export default function ProblemWorkspace({
         <div className="paper-well mb-6 rounded-lg p-3.5">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-xs font-medium text-[var(--ink-primary)]">
-              <Lightbulb
-                className="h-3.5 w-3.5"
-                style={{ color: 'var(--accent-amber)' }}
-              />
-              <span>Stream Operation Hint</span>
+              <Lightbulb className="h-3.5 w-3.5" style={{ color: 'var(--accent-amber)' }} />
+              <span>{isViewingTwist ? 'Twist Operation Hint' : 'Stream Operation Hint'}</span>
               <span className="text-[11px] text-[var(--ink-muted)]">(name only)</span>
             </div>
             <button
@@ -390,7 +554,7 @@ export default function ProblemWorkspace({
                 color: 'var(--accent-amber)',
               }}
             >
-              {problem.hint}
+              {activeHint}
             </div>
           )}
         </div>
@@ -398,12 +562,12 @@ export default function ProblemWorkspace({
         {/* Sample I/O Examples */}
         <div className="mb-5 space-y-2.5">
           <div className="flex items-center justify-between text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[var(--ink-muted)]">
-            <span>Sample Cases</span>
+            <span>{isViewingTwist ? 'Twist Sample Cases' : 'Sample Cases'}</span>
             <span className="font-mono font-normal normal-case tracking-normal text-[var(--ink-muted)]">
-              +{problem.hidden_test_count} hidden edge tests on Submit
+              +{activeHiddenCount} hidden edge tests on Submit
             </span>
           </div>
-          {problem.sample_tests.map((t, idx) => (
+          {activeSamples.map((t, idx) => (
             <div key={idx} className="paper-well rounded-lg p-3.5 text-xs">
               <div className="mb-2 font-semibold text-[var(--ink-primary)]">{t.name}</div>
               <div className="space-y-1.5 font-mono text-[12px]">
@@ -427,7 +591,7 @@ export default function ProblemWorkspace({
           ))}
         </div>
 
-        {/* Reference Solution & SM-2 Confirmation (unlocked on Submit pass) */}
+        {/* Unlocked Reference Solutions (Base + Twist) after full 2-stage completion */}
         {revealedSolution && (
           <div
             className="mt-auto rounded-lg border border-l-[3px] p-4"
@@ -443,7 +607,7 @@ export default function ProblemWorkspace({
                 style={{ color: 'var(--accent-forest)' }}
               >
                 <Sparkles className="h-4 w-4" />
-                Optimal Reference Solution
+                Optimal Reference Solutions
               </div>
               <button
                 type="button"
@@ -475,8 +639,37 @@ export default function ProblemWorkspace({
 
             {showRefCode && (
               <>
+                {revealedSolution.twistCode && (
+                  <div className="mb-2 flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setRefTab('base')}
+                      className={`rounded px-2 py-0.5 text-[11px] font-semibold ${
+                        refTab === 'base'
+                          ? 'bg-[var(--ink-primary)] text-[var(--bg-surface)]'
+                          : 'bg-[var(--bg-surface)] text-[var(--ink-secondary)]'
+                      }`}
+                    >
+                      Base Solution
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setRefTab('twist')}
+                      className={`rounded px-2 py-0.5 text-[11px] font-semibold ${
+                        refTab === 'twist'
+                          ? 'bg-[var(--ink-primary)] text-[var(--bg-surface)]'
+                          : 'bg-[var(--bg-surface)] text-[var(--ink-secondary)]'
+                      }`}
+                    >
+                      Twist Solution
+                    </button>
+                  </div>
+                )}
+
                 <pre className="mb-2.5 overflow-x-auto rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3 font-mono text-xs text-[var(--ink-primary)]">
-                  {revealedSolution.code}
+                  {refTab === 'twist' && revealedSolution.twistCode
+                    ? revealedSolution.twistCode
+                    : revealedSolution.baseCode}
                 </pre>
                 <p className="text-xs leading-relaxed text-[var(--ink-secondary)]">
                   <strong className="text-[var(--ink-primary)]">Complexity:</strong>{' '}
@@ -492,7 +685,7 @@ export default function ProblemWorkspace({
       <div className="flex flex-col overflow-hidden bg-[var(--bg-surface)] lg:col-span-7">
         {/* Clean Editor Action Bar */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-hairline)] bg-[var(--bg-well)] px-3.5 py-2">
-          <div className="flex items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
             <span className="font-mono text-xs font-semibold text-[var(--ink-primary)]">
               Solution.java
             </span>
@@ -508,6 +701,20 @@ export default function ProblemWorkspace({
               <ShieldAlert className="h-3 w-3" />
               Zero-Autocomplete · Stream-Only
             </span>
+
+            {activeBannedOps.length > 0 && (
+              <span
+                className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold"
+                style={{
+                  borderColor: 'var(--accent-vermilion-border)',
+                  backgroundColor: 'var(--accent-vermilion-soft)',
+                  color: 'var(--accent-vermilion)',
+                }}
+              >
+                <Ban className="h-3 w-3" />
+                No {activeBannedOps.join(', ')}
+              </span>
+            )}
           </div>
 
           <div className="flex items-center gap-1.5">
@@ -545,7 +752,7 @@ export default function ProblemWorkspace({
               className="inline-flex items-center gap-1.5 rounded-md border border-[var(--ink-primary)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--ink-primary)] transition hover:bg-[var(--bg-hover)] disabled:cursor-not-allowed disabled:opacity-45"
             >
               <Play className="h-3.5 w-3.5" />
-              <span>Run Code</span>
+              <span>{stage === 'twist' ? 'Run Twist' : 'Run Code'}</span>
               <kbd className="keycap hidden xl:inline-flex">Ctrl+↵</kbd>
             </button>
 
@@ -554,14 +761,23 @@ export default function ProblemWorkspace({
               onClick={handleSubmit}
               disabled={isRunning}
               className="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
-              style={{ backgroundColor: 'var(--accent-forest)' }}
+              style={{
+                backgroundColor:
+                  stage === 'twist' && !twistPassed
+                    ? 'var(--accent-amber)'
+                    : 'var(--accent-forest)',
+              }}
             >
-              {executionResult?.allPassed && lastActionMode === 'submit' ? (
+              {twistPassed ? (
                 <CheckCircle2 className="h-3.5 w-3.5" />
+              ) : stage === 'twist' ? (
+                <Zap className="h-3.5 w-3.5" />
               ) : (
                 <Send className="h-3.5 w-3.5" />
               )}
-              <span>Submit</span>
+              <span>
+                {stage === 'twist' ? 'Submit Twist (Stage 2/2)' : 'Submit Base (Stage 1/2)'}
+              </span>
               <kbd className="keycap hidden border-white/40 text-white xl:inline-flex">
                 Ctrl+⇧+↵
               </kbd>

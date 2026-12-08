@@ -1,12 +1,9 @@
 import express from 'express';
-import { getStore, hydrateProblemRow } from '../db/database.js';
+import { getStore } from '../db/database.js';
 import { getMasteryStatus } from '../db/sm2.js';
+import { serializeProblemForClient } from './drills.js';
 
 const router = express.Router();
-
-function buildStarterCode(problem) {
-  return `${problem.method_signature} {\n    // Write your Java Stream API solution here (no for/while loops)\n    return null;\n}`;
-}
 
 function extractProgress(row) {
   if (row.repetitions === null || row.repetitions === undefined) return null;
@@ -44,7 +41,6 @@ router.get('/', async (req, res, next) => {
       if (normalizedCategory && normalizedCategory !== 'ALL' && row.category !== normalizedCategory) {
         continue;
       }
-      // In memory mode (Vercel), mastery filtering is applied client-side after merging localStorage
       if (
         store.mode === 'sqlite' &&
         normalizedMastery &&
@@ -62,32 +58,7 @@ router.get('/', async (req, res, next) => {
         continue;
       }
 
-      const hydrated = hydrateProblemRow(row);
-      const alreadySolved = (progress?.repetitions ?? 0) > 0;
-
-      problems.push({
-        id: hydrated.id,
-        title: hydrated.title,
-        category: hydrated.category,
-        difficulty: hydrated.difficulty,
-        description: hydrated.description,
-        method_signature: hydrated.method_signature,
-        setup_code: hydrated.setup_code,
-        hint: hydrated.hint,
-        starter_code: buildStarterCode(hydrated),
-        sample_tests: hydrated.sample_tests.map((t) => ({
-          name: t.name,
-          inputDisplay: t.inputDisplay,
-          expectedDisplay: t.expectedDisplay,
-        })),
-        hidden_test_count: hydrated.hidden_tests.length,
-        custom_input_example: hydrated.harness_config.customInputExample,
-        param_types: hydrated.harness_config.paramTypes,
-        reference_solution: alreadySolved ? hydrated.reference_solution : null,
-        complexity_note: alreadySolved ? hydrated.complexity_note : null,
-        mastery_status: masteryStatus,
-        progress,
-      });
+      problems.push(serializeProblemForClient(row, progress));
     }
 
     res.json({ storageMode: store.mode, count: problems.length, problems });
@@ -108,32 +79,9 @@ router.get('/:id', async (req, res, next) => {
     }
 
     const progress = extractProgress(row);
-    const hydrated = hydrateProblemRow(row);
-    const alreadySolved = (progress?.repetitions ?? 0) > 0;
-
     res.json({
       storageMode: store.mode,
-      id: hydrated.id,
-      title: hydrated.title,
-      category: hydrated.category,
-      difficulty: hydrated.difficulty,
-      description: hydrated.description,
-      method_signature: hydrated.method_signature,
-      setup_code: hydrated.setup_code,
-      hint: hydrated.hint,
-      starter_code: buildStarterCode(hydrated),
-      sample_tests: hydrated.sample_tests.map((t) => ({
-        name: t.name,
-        inputDisplay: t.inputDisplay,
-        expectedDisplay: t.expectedDisplay,
-      })),
-      hidden_test_count: hydrated.hidden_tests.length,
-      custom_input_example: hydrated.harness_config.customInputExample,
-      param_types: hydrated.harness_config.paramTypes,
-      reference_solution: alreadySolved ? hydrated.reference_solution : null,
-      complexity_note: alreadySolved ? hydrated.complexity_note : null,
-      mastery_status: getMasteryStatus(progress),
-      progress,
+      ...serializeProblemForClient(row, progress),
     });
   } catch (err) {
     next(err);

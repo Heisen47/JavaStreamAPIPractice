@@ -1,7 +1,7 @@
 /**
- * Verification harness: compiles and executes all 15 reference solutions
- * through javaRunner.js against all sample + hidden tests, and verifies
- * the Stream-Only Gate rejects imperative for/while loops.
+ * Verification harness: compiles and executes all 25 base solutions AND all 25
+ * mandatory Interview Twist solutions through javaRunner.js against all tests,
+ * and verifies both the Stream-Only Gate and Banned-Operator Gate reject violations.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -18,14 +18,15 @@ const problemsPath = path.resolve(__dirname, '..', 'data', 'problems.json');
 
 async function main() {
   const jdk = await resolveJavaToolchain();
-  console.log(`JDK detected: ${jdk.version} (${jdk.javacPath})\n`);
+  console.log(`JDK detected: ${jdk.version} (${jdk.javacPath || 'remote'})\n`);
 
   const problems = JSON.parse(fs.readFileSync(problemsPath, 'utf-8'));
-  let passedProblems = 0;
+  let passedBase = 0;
+  let passedTwists = 0;
   let totalCases = 0;
   let passedCases = 0;
 
-  // Verify Stream-Only Gate rejects for/while loops
+  // 1. Verify Stream-Only Gate rejects for-loop
   const gateCheck = await executeJavaSolution({
     problem: problems[0],
     userCode: `public static Map<Character, Long> charFrequency(String input) {
@@ -42,42 +43,89 @@ async function main() {
     console.error('FAIL: Stream-Only Gate did not reject for-loop!');
     process.exit(1);
   }
-  console.log('PASS: Stream-Only Gate correctly rejected imperative for-loop.');
+  console.log('PASS: Stream-Only Gate rejected imperative for-loop.');
+
+  // 2. Verify Banned-Operator Gate rejects `groupingBy` on char-frequency twist
+  const bannedCheck = await executeJavaSolution({
+    problem: problems[0],
+    userCode: problems[0].reference_solution,
+    testCases: problems[0].twist.sample_tests,
+    bannedOperators: problems[0].twist.banned_operators,
+  });
+
+  if (bannedCheck.compiled || !bannedCheck.compilerErrors[0]?.includes('Interview Twist Constraint Violation')) {
+    console.error('FAIL: Banned-Operator Gate did not reject groupingBy!');
+    process.exit(1);
+  }
+  console.log('PASS: Banned-Operator Gate rejected banned `groupingBy` on Twist.');
 
   for (const problem of problems) {
-    const allTests = [...problem.sample_tests, ...problem.hidden_tests];
+    // Verify Base
+    const baseTests = [...problem.sample_tests, ...problem.hidden_tests];
     const custom = buildCustomTestCase(
       problem.harness_config.customInputExample,
       null,
       problem.harness_config
     );
-    const res = await executeJavaSolution({
+    const baseRes = await executeJavaSolution({
       problem,
       userCode: problem.reference_solution,
-      testCases: [...allTests, custom],
+      testCases: [...baseTests, custom],
     });
 
-    totalCases += res.results.length;
-    const countPassed = res.results.filter((r) => r.passed).length;
-    passedCases += countPassed;
+    totalCases += baseRes.results.length;
+    const baseCount = baseRes.results.filter((r) => r.passed).length;
+    passedCases += baseCount;
 
-    if (res.compiled && res.allPassed) {
-      passedProblems += 1;
+    if (baseRes.compiled && baseRes.allPassed) {
+      passedBase += 1;
+    } else {
+      console.error(`FAIL [BASE] ${problem.id}`);
+      if (baseRes.compilerErrors.length) console.error('  Compiler:', baseRes.compilerErrors);
+      if (baseRes.runtimeError) console.error('  Runtime:', baseRes.runtimeError);
+      for (const r of baseRes.results.filter((x) => !x.passed)) {
+        console.error(`  Case "${r.testCaseName}": expected=${r.expectedOutput} actual=${r.actualOutput}`);
+      }
+    }
+
+    // Verify Twist
+    const twist = problem.twist;
+    const twistTests = [...twist.sample_tests, ...twist.hidden_tests];
+    const twistHarness = {
+      ...problem.harness_config,
+      orderSensitive: twist.orderSensitive ?? problem.harness_config.orderSensitive,
+    };
+    const twistRes = await executeJavaSolution({
+      problem,
+      userCode: twist.reference_solution,
+      testCases: twistTests,
+      bannedOperators: twist.banned_operators || [],
+      harnessConfig: twistHarness,
+    });
+
+    totalCases += twistRes.results.length;
+    const twistCount = twistRes.results.filter((r) => r.passed).length;
+    passedCases += twistCount;
+
+    if (twistRes.compiled && twistRes.allPassed) {
+      passedTwists += 1;
       console.log(
-        `PASS [${problem.category.padEnd(7)}] ${problem.id.padEnd(28)} (${countPassed}/${res.results.length} cases, ${res.executionTimeMs}ms)`
+        `PASS [${problem.category.padEnd(7)}] ${problem.id.padEnd(28)} base(${baseCount}/${baseRes.results.length}) + twist(${twistCount}/${twistRes.results.length})`
       );
     } else {
-      console.error(`FAIL [${problem.category}] ${problem.id}`);
-      if (res.compilerErrors.length) console.error('  Compiler:', res.compilerErrors);
-      if (res.runtimeError) console.error('  Runtime:', res.runtimeError);
-      for (const r of res.results.filter((x) => !x.passed)) {
+      console.error(`FAIL [TWIST] ${problem.id}`);
+      if (twistRes.compilerErrors.length) console.error('  Compiler:', twistRes.compilerErrors);
+      if (twistRes.runtimeError) console.error('  Runtime:', twistRes.runtimeError);
+      for (const r of twistRes.results.filter((x) => !x.passed)) {
         console.error(`  Case "${r.testCaseName}": expected=${r.expectedOutput} actual=${r.actualOutput}`);
       }
     }
   }
 
-  console.log(`\nSummary: ${passedProblems}/${problems.length} problems passed (${passedCases}/${totalCases} test cases including custom inputs).`);
-  if (passedProblems !== problems.length) {
+  console.log(
+    `\nSummary: Base ${passedBase}/${problems.length}, Twists ${passedTwists}/${problems.length} (${passedCases}/${totalCases} total test executions passed).`
+  );
+  if (passedBase !== problems.length || passedTwists !== problems.length) {
     process.exit(1);
   }
 }

@@ -356,7 +356,9 @@ export default function ConsolePanel({
                       <AlertTriangle className="h-4 w-4" />
                       {compilerErrors[0].includes('Stream-Only Gate')
                         ? 'Stream-Only Gate Violation'
-                        : 'javac Compilation Diagnostics'}
+                        : compilerErrors[0].includes('Interview Twist Constraint')
+                          ? 'Interview Twist Banned-Operator Violation'
+                          : 'javac Compilation Diagnostics'}
                     </div>
                     <pre className="overflow-x-auto whitespace-pre-wrap font-mono text-xs leading-relaxed text-[var(--ink-primary)]">
                       {compilerErrors.join('\n')}

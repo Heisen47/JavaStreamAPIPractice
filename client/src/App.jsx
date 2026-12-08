@@ -68,6 +68,13 @@ export default function App() {
               progress: submitResult.progress || d.progress,
               reference_solution: submitResult.reference_solution || d.reference_solution,
               complexity_note: submitResult.complexity_note || d.complexity_note,
+              twist: d.twist
+                ? {
+                    ...d.twist,
+                    reference_solution:
+                      submitResult.twist_reference_solution || d.twist.reference_solution,
+                  }
+                : null,
             }
           : d
       );
