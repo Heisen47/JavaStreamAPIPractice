@@ -7,7 +7,7 @@
     "description": "Given a string `input`, return a `Map<Character, Long>` mapping each character to its occurrence count while strictly preserving first-seen insertion order using a `LinkedHashMap`. For an empty string, return an empty map.",
     "method_signature": "public static Map<Character, Long> charFrequency(String input)",
     "setup_code": "",
-    "hint": "chars() + mapToObj + Collectors.groupingBy + LinkedHashMap::new",
+    "hint": "chars + mapToObj + Collectors.groupingBy + LinkedHashMap",
     "harness_config": {
       "methodName": "charFrequency",
       "paramTypes": ["String"],
@@ -60,7 +60,7 @@
     "description": "Given a string `input`, find the first character that appears exactly once and return it wrapped in `Optional<Character>`. If all characters repeat or the string is empty, return `Optional.empty()`.",
     "method_signature": "public static Optional<Character> firstNonRepeatingChar(String input)",
     "setup_code": "",
-    "hint": "Collectors.groupingBy(LinkedHashMap::new) + entrySet().stream() + filter + findFirst",
+    "hint": "Collectors.groupingBy + LinkedHashMap + filter + findFirst",
     "harness_config": {
       "methodName": "firstNonRepeatingChar",
       "paramTypes": ["String"],
@@ -113,7 +113,7 @@
     "description": "Given a `List<String>` of lowercase words, group anagrams together into a `List<List<String>>`. Preserve the insertion order of groups based on the first word seen for each anagram signature, and preserve original word order within each group.",
     "method_signature": "public static List<List<String>> groupAnagrams(List<String> words)",
     "setup_code": "",
-    "hint": "Collectors.groupingBy + sorted char signature + LinkedHashMap::new",
+    "hint": "Collectors.groupingBy + sorted char signature + LinkedHashMap",
     "harness_config": {
       "methodName": "groupAnagrams",
       "paramTypes": ["List<String>"],
@@ -166,7 +166,7 @@
     "description": "Given a `List<String>` of words, return the longest word wrapped in `Optional<String>`. If multiple words share the maximum length, return the one that appears earliest in the list. Ignore empty strings (`\"\"`). Return `Optional.empty()` if no non-empty words exist.",
     "method_signature": "public static Optional<String> longestWord(List<String> words)",
     "setup_code": "",
-    "hint": "filter + reduce / max(Comparator.comparingInt)",
+    "hint": "filter + max + Comparator.comparingInt",
     "harness_config": {
       "methodName": "longestWord",
       "paramTypes": ["List<String>"],
@@ -219,7 +219,7 @@
     "description": "Given a `List<Integer>`, return a `List<Integer>` containing every distinct number that appears two or more times, strictly in the order each duplicate value first appeared in the input list.",
     "method_signature": "public static List<Integer> findDuplicatesInOrder(List<Integer> numbers)",
     "setup_code": "",
-    "hint": "Collectors.groupingBy(LinkedHashMap::new, Collectors.counting()) + filter",
+    "hint": "Collectors.groupingBy + LinkedHashMap + Collectors.counting + filter",
     "harness_config": {
       "methodName": "findDuplicatesInOrder",
       "paramTypes": ["List<Integer>"],
@@ -272,7 +272,7 @@
     "description": "Given a `List<Integer>`, return the second highest distinct number wrapped in `Optional<Integer>`. If fewer than two distinct numbers exist, return `Optional.empty()`.",
     "method_signature": "public static Optional<Integer> secondHighestUnique(List<Integer> numbers)",
     "setup_code": "",
-    "hint": "distinct() + sorted(Comparator.reverseOrder()) + skip(1) + findFirst()",
+    "hint": "distinct + sorted + Comparator.reverseOrder + skip + findFirst",
     "harness_config": {
       "methodName": "secondHighestUnique",
       "paramTypes": ["List<Integer>"],
@@ -431,7 +431,7 @@
     "description": "Given a `List<Employee>`, sort employees by `department` ascending, then `salary` descending, then `name` ascending, and return a `List<String>` of their names in that sorted order.",
     "method_signature": "public static List<String> sortEmployees(List<Employee> employees)",
     "setup_code": "record Employee(String name, String department, double salary, List<String> skills) {}",
-    "hint": "sorted(Comparator.comparing + thenComparing + reversed) + map",
+    "hint": "sorted + Comparator.comparing + thenComparing + reversed + map",
     "harness_config": {
       "methodName": "sortEmployees",
       "paramTypes": ["List<Employee>"],
@@ -496,10 +496,10 @@
     "title": "Department Average Salary",
     "category": "OBJECTS",
     "difficulty": "MEDIUM",
-    "description": "Given a `List<Employee>`, compute the average salary for each department and return a `Map<String, Double>` sorted alphabetically by department name (`TreeMap`).",
+    "description": "Given a `List<Employee>`, compute the average salary for each department and return a `Map<String, Double>` sorted alphabetically by department name (`TreeMap`). Return raw `Double` averages; the test harness compares doubles formatted to 2 decimal places (`%.2f`).",
     "method_signature": "public static Map<String, Double> averageSalaryByDept(List<Employee> employees)",
     "setup_code": "record Employee(String name, String department, double salary, List<String> skills) {}",
-    "hint": "Collectors.groupingBy + TreeMap::new + Collectors.averagingDouble",
+    "hint": "Collectors.groupingBy + TreeMap + Collectors.averagingDouble",
     "harness_config": {
       "methodName": "averageSalaryByDept",
       "paramTypes": ["List<Employee>"],
@@ -630,10 +630,10 @@
     "title": "High-Value Customer Total Spend",
     "category": "OBJECTS",
     "difficulty": "MEDIUM",
-    "description": "Given a `List<Order>` and a `double threshold`, sum the total spend (`order.total()`) per customer and return a `Map<String, Double>` sorted alphabetically by customer name (`TreeMap`) containing ONLY customers whose total spend is strictly greater than `threshold`.",
+    "description": "Given a `List<Order>` and a `double threshold`, sum the total spend (`order.total()`) per customer and return a `Map<String, Double>` sorted alphabetically by customer name (`TreeMap`) containing ONLY customers whose total spend is strictly greater than `threshold`. Return raw `Double` sums; the harness compares doubles to 2 decimal places (`%.2f`).",
     "method_signature": "public static Map<String, Double> highValueCustomers(List<Order> orders, double threshold)",
     "setup_code": "record Order(String id, String customer, List<String> items, double total) {}",
-    "hint": "Collectors.groupingBy + Collectors.summingDouble + filter + Collectors.toMap(TreeMap::new)",
+    "hint": "Collectors.groupingBy + Collectors.summingDouble + filter + Collectors.toMap",
     "harness_config": {
       "methodName": "highValueCustomers",
       "paramTypes": ["List<Order>", "double"],
@@ -700,7 +700,7 @@
     "description": "Given a `List<Employee>`, flatten all employee `skills` lists into a single stream, normalize each skill to lowercase (`toLowerCase`), remove duplicates, and return them sorted alphabetically as a `List<String>`.",
     "method_signature": "public static List<String> uniqueSortedSkills(List<Employee> employees)",
     "setup_code": "record Employee(String name, String department, double salary, List<String> skills) {}",
-    "hint": "flatMap + map(String::toLowerCase) + distinct() + sorted()",
+    "hint": "flatMap + map + distinct + sorted",
     "harness_config": {
       "methodName": "uniqueSortedSkills",
       "paramTypes": ["List<Employee>"],
@@ -764,7 +764,7 @@
     "description": "Given a `List<Employee>`, count how many distinct employees possess each skill (ignore duplicate skill entries within the same employee's `skills` list, case-sensitive). Return a `Map<String, Long>` sorted alphabetically by skill name (`TreeMap`).",
     "method_signature": "public static Map<String, Long> skillDemand(List<Employee> employees)",
     "setup_code": "record Employee(String name, String department, double salary, List<String> skills) {}",
-    "hint": "flatMap(e -> e.skills().stream().distinct()) + Collectors.groupingBy(TreeMap::new)",
+    "hint": "flatMap + distinct + Collectors.groupingBy + TreeMap + Collectors.counting",
     "harness_config": {
       "methodName": "skillDemand",
       "paramTypes": ["List<Employee>"],
@@ -829,7 +829,7 @@
     "description": "Given a `List<Order>`, map each customer (sorted alphabetically via `TreeMap`) to a sorted `List<String>` of all distinct items they have ordered across all their orders.",
     "method_signature": "public static Map<String, List<String>> itemsByCustomer(List<Order> orders)",
     "setup_code": "record Order(String id, String customer, List<String> items, double total) {}",
-    "hint": "Collectors.groupingBy + Collectors.flatMapping + Collectors.collectingAndThen(TreeSet::new)",
+    "hint": "Collectors.groupingBy + Collectors.flatMapping + Collectors.collectingAndThen + TreeSet",
     "harness_config": {
       "methodName": "itemsByCustomer",
       "paramTypes": ["List<Order>"],
@@ -885,6 +885,576 @@
       }
     ],
     "reference_solution": "public static Map<String, List<String>> itemsByCustomer(List<Order> orders) {\n    return orders.stream()\n        .collect(Collectors.groupingBy(\n            Order::customer,\n            TreeMap::new,\n            Collectors.flatMapping(\n                o -> o.items().stream(),\n                Collectors.collectingAndThen(\n                    Collectors.toCollection(TreeSet::new),\n                    ArrayList::new\n                )\n            )\n        ));\n}",
-    "complexity_note": "Time: O(I log U) where I is total items and U is unique items per customer. Space: O(U)."
+    "complexity_note": "Time: O(O log C + I log U) where O is orders, C is customers, I is total items, and U is unique items per customer. Space: O(C + I)."
+  },
+  {
+    "id": "join-non-empty-csv",
+    "title": "Join Clean Tags with Delimiter & Brackets",
+    "category": "STRINGS",
+    "difficulty": "EASY",
+    "description": "Given a `List<String> tags`, trim surrounding whitespace from each tag, ignore empty or blank strings, remove duplicates while preserving first-seen order, and join the remaining tags into a single `String` formatted with `\", \"` delimiter, `\"[\"` prefix, and `\"]\"` suffix (e.g., `\"[java, streams]\"`). Return `\"[]\"` if no valid tags remain.",
+    "method_signature": "public static String formatTagList(List<String> tags)",
+    "setup_code": "",
+    "hint": "map + filter + distinct + Collectors.joining",
+    "harness_config": {
+      "methodName": "formatTagList",
+      "paramTypes": ["List<String>"],
+      "returnType": "String",
+      "orderSensitive": true,
+      "customInputExample": "[\" java \", \"\", \"  \", \"streams\", \"java\", \"jdk21\"]"
+    },
+    "sample_tests": [
+      {
+        "name": "Sample 1: Trim, filter blanks, and deduplicate",
+        "inputDisplay": "[\" java \", \"\", \"  \", \"streams\", \"java\", \"jdk21\"]",
+        "input": [[" java ", "", "  ", "streams", "java", "jdk21"]],
+        "expectedDisplay": "[java, streams, jdk21]"
+      },
+      {
+        "name": "Sample 2: Single clean tag",
+        "inputDisplay": "[\"  backend  \"]",
+        "input": [["  backend  "]],
+        "expectedDisplay": "[backend]"
+      }
+    ],
+    "hidden_tests": [
+      {
+        "name": "Hidden 1: Empty list",
+        "inputDisplay": "[]",
+        "input": [[]],
+        "expectedDisplay": "[]"
+      },
+      {
+        "name": "Hidden 2: Only blank/whitespace strings",
+        "inputDisplay": "[\"\", \"   \", \"\\t\"]",
+        "input": [["", "   ", "\t"]],
+        "expectedDisplay": "[]"
+      },
+      {
+        "name": "Hidden 3: Duplicate tags after trimming",
+        "inputDisplay": "[\"api\", \" api \", \"sql\", \"sql \"]",
+        "input": [["api", " api ", "sql", "sql "]],
+        "expectedDisplay": "[api, sql]"
+      }
+    ],
+    "reference_solution": "public static String formatTagList(List<String> tags) {\n    return tags.stream()\n        .filter(Objects::nonNull)\n        .map(String::trim)\n        .filter(s -> !s.isEmpty())\n        .distinct()\n        .collect(Collectors.joining(\", \", \"[\", \"]\"));\n}",
+    "complexity_note": "Time: O(n * m) where n is tag count and m is average tag length. Space: O(n * m)."
+  },
+  {
+    "id": "most-frequent-word",
+    "title": "Most Frequent Word (Case-Insensitive)",
+    "category": "STRINGS",
+    "difficulty": "MEDIUM",
+    "description": "Given a `String sentence`, split it on non-word characters (`[^a-zA-Z0-9]+`), normalize words to lowercase, and return the most frequent word wrapped in `Optional<String>`. If multiple words tie for the highest frequency, return the alphabetically earliest word. Return `Optional.empty()` if no words exist.",
+    "method_signature": "public static Optional<String> mostFrequentWord(String sentence)",
+    "setup_code": "",
+    "hint": "Arrays.stream + map + Collectors.groupingBy + max",
+    "harness_config": {
+      "methodName": "mostFrequentWord",
+      "paramTypes": ["String"],
+      "returnType": "Optional<String>",
+      "orderSensitive": true,
+      "customInputExample": "\"Java streams make Java code clean, clean, and concise!\""
+    },
+    "sample_tests": [
+      {
+        "name": "Sample 1: Clear winner ignoring case and punctuation",
+        "inputDisplay": "\"Java, java! Streams make JAVA shine.\"",
+        "input": ["Java, java! Streams make JAVA shine."],
+        "expectedDisplay": "Optional[java]"
+      },
+      {
+        "name": "Sample 2: Frequency tie picks alphabetically first",
+        "inputDisplay": "\"zebra apple zebra apple\"",
+        "input": ["zebra apple zebra apple"],
+        "expectedDisplay": "Optional[apple]"
+      }
+    ],
+    "hidden_tests": [
+      {
+        "name": "Hidden 1: Empty string",
+        "inputDisplay": "\"\"",
+        "input": [""],
+        "expectedDisplay": "Optional.empty"
+      },
+      {
+        "name": "Hidden 2: Punctuation and spaces only",
+        "inputDisplay": "\"   !!! --- ??? \"",
+        "input": ["   !!! --- ??? "],
+        "expectedDisplay": "Optional.empty"
+      },
+      {
+        "name": "Hidden 3: Single word",
+        "inputDisplay": "\"Lambda\"",
+        "input": ["Lambda"],
+        "expectedDisplay": "Optional[lambda]"
+      }
+    ],
+    "reference_solution": "public static Optional<String> mostFrequentWord(String sentence) {\n    return Arrays.stream(sentence.toLowerCase().split(\"[^a-z0-9]+\"))\n        .filter(w -> !w.isEmpty())\n        .collect(Collectors.groupingBy(Function.identity(), Collectors.counting()))\n        .entrySet().stream()\n        .max(Map.Entry.<String, Long>comparingByValue()\n            .thenComparing(Map.Entry.comparingByKey(Comparator.reverseOrder())))\n        .map(Map.Entry::getKey);\n}",
+    "complexity_note": "Time: O(n) single pass to split, count frequencies, and select maximum entry. Space: O(w) distinct words."
+  },
+  {
+    "id": "palindrome-words-sorted",
+    "title": "Palindromes Sorted by Length & Name",
+    "category": "STRINGS",
+    "difficulty": "EASY",
+    "description": "Given a `List<String> words`, filter for non-empty palindromes (case-insensitive check), normalize them to lowercase, remove duplicates, and return them sorted by length descending, breaking length ties alphabetically ascending.",
+    "method_signature": "public static List<String> findPalindromes(List<String> words)",
+    "setup_code": "",
+    "hint": "map + filter + distinct + sorted + Comparator.comparingInt",
+    "harness_config": {
+      "methodName": "findPalindromes",
+      "paramTypes": ["List<String>"],
+      "returnType": "List<String>",
+      "orderSensitive": true,
+      "customInputExample": "[\"Level\", \"java\", \"Radar\", \"civic\", \"racecar\", \"level\"]"
+    },
+    "sample_tests": [
+      {
+        "name": "Sample 1: Mixed palindromes with length ties",
+        "inputDisplay": "[\"Level\", \"java\", \"Radar\", \"civic\", \"racecar\", \"level\"]",
+        "input": [["Level", "java", "Radar", "civic", "racecar", "level"]],
+        "expectedDisplay": "[racecar, civic, level, radar]"
+      },
+      {
+        "name": "Sample 2: No palindromes",
+        "inputDisplay": "[\"stream\", \"filter\", \"collect\"]",
+        "input": [["stream", "filter", "collect"]],
+        "expectedDisplay": "[]"
+      }
+    ],
+    "hidden_tests": [
+      {
+        "name": "Hidden 1: Empty list",
+        "inputDisplay": "[]",
+        "input": [[]],
+        "expectedDisplay": "[]"
+      },
+      {
+        "name": "Hidden 2: Single character and empty strings",
+        "inputDisplay": "[\"\", \"A\", \"a\", \"b\"]",
+        "input": [["", "A", "a", "b"]],
+        "expectedDisplay": "[a, b]"
+      },
+      {
+        "name": "Hidden 3: Tie across same-length palindromes",
+        "inputDisplay": "[\"Noon\", \"deed\", \"Bob\", \"anna\"]",
+        "input": [["Noon", "deed", "Bob", "anna"]],
+        "expectedDisplay": "[anna, deed, noon, bob]"
+      }
+    ],
+    "reference_solution": "public static List<String> findPalindromes(List<String> words) {\n    return words.stream()\n        .filter(w -> w != null && !w.isEmpty())\n        .map(String::toLowerCase)\n        .filter(w -> w.equals(new StringBuilder(w).reverse().toString()))\n        .distinct()\n        .sorted(Comparator.comparingInt(String::length).reversed()\n            .thenComparing(Comparator.naturalOrder()))\n        .toList();\n}",
+    "complexity_note": "Time: O(n * m + p log p) where p is unique palindromes and m is average word length. Space: O(p * m)."
+  },
+  {
+    "id": "common-elements-sorted",
+    "title": "Common Unique Elements of Two Lists",
+    "category": "NUMBERS",
+    "difficulty": "EASY",
+    "description": "Given two integer lists `first` and `second`, return a sorted `List<Integer>` containing every unique number present in BOTH lists.",
+    "method_signature": "public static List<Integer> commonElements(List<Integer> first, List<Integer> second)",
+    "setup_code": "",
+    "hint": "HashSet + filter + distinct + sorted",
+    "harness_config": {
+      "methodName": "commonElements",
+      "paramTypes": ["List<Integer>", "List<Integer>"],
+      "returnType": "List<Integer>",
+      "orderSensitive": true,
+      "customInputExample": "[[5, 1, 3, 5, 2], [3, 4, 5, 5, 0]]"
+    },
+    "sample_tests": [
+      {
+        "name": "Sample 1: Overlapping lists with duplicates",
+        "inputDisplay": "first=[5, 1, 3, 5, 2], second=[3, 4, 5, 5, 0]",
+        "input": [[5, 1, 3, 5, 2], [3, 4, 5, 5, 0]],
+        "expectedDisplay": "[3, 5]"
+      },
+      {
+        "name": "Sample 2: Disjoint lists",
+        "inputDisplay": "first=[1, 2], second=[3, 4]",
+        "input": [[1, 2], [3, 4]],
+        "expectedDisplay": "[]"
+      }
+    ],
+    "hidden_tests": [
+      {
+        "name": "Hidden 1: One list empty",
+        "inputDisplay": "first=[], second=[1, 2, 3]",
+        "input": [[], [1, 2, 3]],
+        "expectedDisplay": "[]"
+      },
+      {
+        "name": "Hidden 2: Single matching negative number",
+        "inputDisplay": "first=[-10], second=[-10, 10]",
+        "input": [[-10], [-10, 10]],
+        "expectedDisplay": "[-10]"
+      },
+      {
+        "name": "Hidden 3: Identical unsorted lists with negatives",
+        "inputDisplay": "first=[4, -2, 0, 4], second=[0, 4, -2]",
+        "input": [[4, -2, 0, 4], [0, 4, -2]],
+        "expectedDisplay": "[-2, 0, 4]"
+      }
+    ],
+    "reference_solution": "public static List<Integer> commonElements(List<Integer> first, List<Integer> second) {\n    Set<Integer> lookup = new HashSet<>(second);\n    return first.stream()\n        .filter(lookup::contains)\n        .distinct()\n        .sorted()\n        .toList();\n}",
+    "complexity_note": "Time: O(n + m + k log k) where k is common unique elements. Space: O(m + k) for HashSet lookup."
+  },
+  {
+    "id": "min-max-range-teeing",
+    "title": "Min-Max Spread via Collectors.teeing",
+    "category": "NUMBERS",
+    "difficulty": "HARD",
+    "description": "Given a `List<Integer> numbers`, compute `max - min` in a single stream pass using `Collectors.teeing` (or `IntSummaryStatistics`) and return it wrapped in `Optional<Integer>`. If the list is empty, return `Optional.empty()`.",
+    "method_signature": "public static Optional<Integer> maxMinSpread(List<Integer> numbers)",
+    "setup_code": "",
+    "hint": "Collectors.teeing + Collectors.minBy + Collectors.maxBy",
+    "harness_config": {
+      "methodName": "maxMinSpread",
+      "paramTypes": ["List<Integer>"],
+      "returnType": "Optional<Integer>",
+      "orderSensitive": true,
+      "customInputExample": "[4, 15, -2, 9]"
+    },
+    "sample_tests": [
+      {
+        "name": "Sample 1: Mixed positive and negative",
+        "inputDisplay": "[4, 15, -2, 9]",
+        "input": [[4, 15, -2, 9]],
+        "expectedDisplay": "Optional[17]"
+      },
+      {
+        "name": "Sample 2: All identical values",
+        "inputDisplay": "[8, 8, 8]",
+        "input": [[8, 8, 8]],
+        "expectedDisplay": "Optional[0]"
+      }
+    ],
+    "hidden_tests": [
+      {
+        "name": "Hidden 1: Empty list",
+        "inputDisplay": "[]",
+        "input": [[]],
+        "expectedDisplay": "Optional.empty"
+      },
+      {
+        "name": "Hidden 2: Single element",
+        "inputDisplay": "[42]",
+        "input": [[42]],
+        "expectedDisplay": "Optional[0]"
+      },
+      {
+        "name": "Hidden 3: All negative values",
+        "inputDisplay": "[-25, -5, -12]",
+        "input": [[-25, -5, -12]],
+        "expectedDisplay": "Optional[20]"
+      }
+    ],
+    "reference_solution": "public static Optional<Integer> maxMinSpread(List<Integer> numbers) {\n    return numbers.stream()\n        .collect(Collectors.teeing(\n            Collectors.minBy(Integer::compareTo),\n            Collectors.maxBy(Integer::compareTo),\n            (minOpt, maxOpt) -> minOpt.flatMap(min -> maxOpt.map(max -> max - min))\n        ));\n}",
+    "complexity_note": "Time: O(n) single pass via Collectors.teeing combining minBy and maxBy. Space: O(1)."
+  },
+  {
+    "id": "dept-employee-names",
+    "title": "Group Employee Names by Department",
+    "category": "OBJECTS",
+    "difficulty": "EASY",
+    "description": "Given a `List<Employee>`, group employees by `department` (sorted alphabetically via `TreeMap`) and map each department to a `List<String>` of employee names sorted alphabetically ascending.",
+    "method_signature": "public static Map<String, List<String>> namesByDepartment(List<Employee> employees)",
+    "setup_code": "record Employee(String name, String department, double salary, List<String> skills) {}",
+    "hint": "Collectors.groupingBy + TreeMap + Collectors.mapping + Collectors.collectingAndThen",
+    "harness_config": {
+      "methodName": "namesByDepartment",
+      "paramTypes": ["List<Employee>"],
+      "returnType": "Map<String, List<String>>",
+      "orderSensitive": true,
+      "customInputExample": "[{\"name\":\"Zoe\",\"department\":\"Eng\",\"salary\":120000,\"skills\":[]},{\"name\":\"Alice\",\"department\":\"Eng\",\"salary\":110000,\"skills\":[]},{\"name\":\"Bob\",\"department\":\"Design\",\"salary\":95000,\"skills\":[]}]"
+    },
+    "sample_tests": [
+      {
+        "name": "Sample 1: Departments and names both sorted",
+        "inputDisplay": "[Zoe(Eng), Alice(Eng), Bob(Design)]",
+        "input": [[
+          { "name": "Zoe", "department": "Eng", "salary": 120000, "skills": [] },
+          { "name": "Alice", "department": "Eng", "salary": 110000, "skills": [] },
+          { "name": "Bob", "department": "Design", "salary": 95000, "skills": [] }
+        ]],
+        "expectedDisplay": "{Design=[Bob], Eng=[Alice, Zoe]}"
+      },
+      {
+        "name": "Sample 2: Single department with multiple employees",
+        "inputDisplay": "[Cara(HR), Adam(HR), Ben(HR)]",
+        "input": [[
+          { "name": "Cara", "department": "HR", "salary": 80000, "skills": [] },
+          { "name": "Adam", "department": "HR", "salary": 85000, "skills": [] },
+          { "name": "Ben", "department": "HR", "salary": 82000, "skills": [] }
+        ]],
+        "expectedDisplay": "{HR=[Adam, Ben, Cara]}"
+      }
+    ],
+    "hidden_tests": [
+      {
+        "name": "Hidden 1: Empty list",
+        "inputDisplay": "[]",
+        "input": [[]],
+        "expectedDisplay": "{}"
+      },
+      {
+        "name": "Hidden 2: Single employee",
+        "inputDisplay": "[Maya(Ops)]",
+        "input": [[
+          { "name": "Maya", "department": "Ops", "salary": 90000, "skills": [] }
+        ]],
+        "expectedDisplay": "{Ops=[Maya]}"
+      },
+      {
+        "name": "Hidden 3: Duplicate names preserved in department",
+        "inputDisplay": "[Sam(QA), Alex(QA), Sam(QA)]",
+        "input": [[
+          { "name": "Sam", "department": "QA", "salary": 75000, "skills": [] },
+          { "name": "Alex", "department": "QA", "salary": 78000, "skills": [] },
+          { "name": "Sam", "department": "QA", "salary": 81000, "skills": [] }
+        ]],
+        "expectedDisplay": "{QA=[Alex, Sam, Sam]}"
+      }
+    ],
+    "reference_solution": "public static Map<String, List<String>> namesByDepartment(List<Employee> employees) {\n    return employees.stream()\n        .sorted(Comparator.comparing(Employee::name))\n        .collect(Collectors.groupingBy(\n            Employee::department,\n            TreeMap::new,\n            Collectors.mapping(Employee::name, Collectors.toList())\n        ));\n}",
+    "complexity_note": "Time: O(n log n) sorting employees by name and grouping into TreeMap. Space: O(n)."
+  },
+  {
+    "id": "dept-high-earner-counts",
+    "title": "High-Earner Headcount per Department (Keep Zeros)",
+    "category": "OBJECTS",
+    "difficulty": "MEDIUM",
+    "description": "Given a `List<Employee>` and `double minSalary`, return a `Map<String, Long>` sorted alphabetically by department (`TreeMap`) showing how many employees in each department earn `>= minSalary`. IMPORTANT: Every department present in `employees` MUST appear in the result map, even if its count is `0`.",
+    "method_signature": "public static Map<String, Long> highEarnerCountsByDept(List<Employee> employees, double minSalary)",
+    "setup_code": "record Employee(String name, String department, double salary, List<String> skills) {}",
+    "hint": "Collectors.groupingBy + TreeMap + Collectors.filtering + Collectors.counting",
+    "harness_config": {
+      "methodName": "highEarnerCountsByDept",
+      "paramTypes": ["List<Employee>", "double"],
+      "returnType": "Map<String, Long>",
+      "orderSensitive": true,
+      "customInputExample": "[[{\"name\":\"Alice\",\"department\":\"Eng\",\"salary\":130000,\"skills\":[]},{\"name\":\"Bob\",\"department\":\"Eng\",\"salary\":95000,\"skills\":[]},{\"name\":\"Cara\",\"department\":\"HR\",\"salary\":85000,\"skills\":[]}], 100000]"
+    },
+    "sample_tests": [
+      {
+        "name": "Sample 1: Department with zero qualifiers retained",
+        "inputDisplay": "employees=[Alice(Eng,130k), Bob(Eng,95k), Cara(HR,85k)], minSalary=100000",
+        "input": [[
+          { "name": "Alice", "department": "Eng", "salary": 130000, "skills": [] },
+          { "name": "Bob", "department": "Eng", "salary": 95000, "skills": [] },
+          { "name": "Cara", "department": "HR", "salary": 85000, "skills": [] }
+        ], 100000],
+        "expectedDisplay": "{Eng=1, HR=0}"
+      },
+      {
+        "name": "Sample 2: Exact boundary salary included (>=)",
+        "inputDisplay": "employees=[Dan(Ops,100k), Eva(Ops,99.9k)], minSalary=100000",
+        "input": [[
+          { "name": "Dan", "department": "Ops", "salary": 100000, "skills": [] },
+          { "name": "Eva", "department": "Ops", "salary": 99900, "skills": [] }
+        ], 100000],
+        "expectedDisplay": "{Ops=1}"
+      }
+    ],
+    "hidden_tests": [
+      {
+        "name": "Hidden 1: Empty list",
+        "inputDisplay": "employees=[], minSalary=50000",
+        "input": [[], 50000],
+        "expectedDisplay": "{}"
+      },
+      {
+        "name": "Hidden 2: Nobody qualifies across all departments",
+        "inputDisplay": "employees=[A(Design,80k), B(Eng,90k)], minSalary=200000",
+        "input": [[
+          { "name": "A", "department": "Design", "salary": 80000, "skills": [] },
+          { "name": "B", "department": "Eng", "salary": 90000, "skills": [] }
+        ], 200000],
+        "expectedDisplay": "{Design=0, Eng=0}"
+      },
+      {
+        "name": "Hidden 3: Everyone qualifies",
+        "inputDisplay": "employees=[A(Sales,90k), B(Sales,110k), C(Eng,120k)], minSalary=80000",
+        "input": [[
+          { "name": "A", "department": "Sales", "salary": 90000, "skills": [] },
+          { "name": "B", "department": "Sales", "salary": 110000, "skills": [] },
+          { "name": "C", "department": "Eng", "salary": 120000, "skills": [] }
+        ], 80000],
+        "expectedDisplay": "{Eng=1, Sales=2}"
+      }
+    ],
+    "reference_solution": "public static Map<String, Long> highEarnerCountsByDept(List<Employee> employees, double minSalary) {\n    return employees.stream()\n        .collect(Collectors.groupingBy(\n            Employee::department,\n            TreeMap::new,\n            Collectors.filtering(e -> e.salary() >= minSalary, Collectors.counting())\n        ));\n}",
+    "complexity_note": "Time: O(n log d) single pass; Collectors.filtering evaluates inside groupingBy so 0-count departments are preserved. Space: O(d)."
+  },
+  {
+    "id": "flatten-matrix-distinct-evens",
+    "title": "Flatten 2D Matrix to Distinct Sorted Evens",
+    "category": "FLATMAP",
+    "difficulty": "EASY",
+    "description": "Given a 2D integer matrix `List<List<Integer>> matrix`, flatten all rows into a single stream, keep only even integers (including `0` and negative evens), remove duplicates, and return them sorted in ascending order.",
+    "method_signature": "public static List<Integer> flattenDistinctEvens(List<List<Integer>> matrix)",
+    "setup_code": "",
+    "hint": "flatMap + filter + distinct + sorted",
+    "harness_config": {
+      "methodName": "flattenDistinctEvens",
+      "paramTypes": ["List<List<Integer>>"],
+      "returnType": "List<Integer>",
+      "orderSensitive": true,
+      "customInputExample": "[[6, 3, 2], [4, 2, 9], [-2, 0, 6]]"
+    },
+    "sample_tests": [
+      {
+        "name": "Sample 1: Mixed rows with duplicates and negatives",
+        "inputDisplay": "[[6, 3, 2], [4, 2, 9], [-2, 0, 6]]",
+        "input": [[[6, 3, 2], [4, 2, 9], [-2, 0, 6]]],
+        "expectedDisplay": "[-2, 0, 2, 4, 6]"
+      },
+      {
+        "name": "Sample 2: Only odd integers",
+        "inputDisplay": "[[1, 3], [5, -7]]",
+        "input": [[[1, 3], [5, -7]]],
+        "expectedDisplay": "[]"
+      }
+    ],
+    "hidden_tests": [
+      {
+        "name": "Hidden 1: Empty matrix",
+        "inputDisplay": "[]",
+        "input": [[]],
+        "expectedDisplay": "[]"
+      },
+      {
+        "name": "Hidden 2: Matrix with empty inner rows",
+        "inputDisplay": "[[], [8], []]",
+        "input": [[[], [8], []]],
+        "expectedDisplay": "[8]"
+      },
+      {
+        "name": "Hidden 3: All identical negative evens",
+        "inputDisplay": "[[-4, -4], [-4]]",
+        "input": [[[-4, -4], [-4]]],
+        "expectedDisplay": "[-4]"
+      }
+    ],
+    "reference_solution": "public static List<Integer> flattenDistinctEvens(List<List<Integer>> matrix) {\n    return matrix.stream()\n        .flatMap(Collection::stream)\n        .filter(n -> n % 2 == 0)\n        .distinct()\n        .sorted()\n        .toList();\n}",
+    "complexity_note": "Time: O(N + E log E) where N is total matrix cells and E is distinct evens. Space: O(E)."
+  },
+  {
+    "id": "unique-words-from-sentences",
+    "title": "Unique Sorted Words Across Sentences",
+    "category": "FLATMAP",
+    "difficulty": "MEDIUM",
+    "description": "Given a `List<String> sentences`, split every sentence into alphabetic/alphanumeric words (`[^a-zA-Z0-9]+`), normalize to lowercase, ignore empty tokens, deduplicate across all sentences, and return the sorted `List<String>`.",
+    "method_signature": "public static List<String> uniqueWordsFromSentences(List<String> sentences)",
+    "setup_code": "",
+    "hint": "flatMap + Arrays.stream + filter + distinct + sorted",
+    "harness_config": {
+      "methodName": "uniqueWordsFromSentences",
+      "paramTypes": ["List<String>"],
+      "returnType": "List<String>",
+      "orderSensitive": true,
+      "customInputExample": "[\"Java Streams rock!\", \"Streams make Java clean.\"]"
+    },
+    "sample_tests": [
+      {
+        "name": "Sample 1: Overlapping sentences with punctuation",
+        "inputDisplay": "[\"Java Streams rock!\", \"Streams make Java clean.\"]",
+        "input": [["Java Streams rock!", "Streams make Java clean."]],
+        "expectedDisplay": "[clean, java, make, rock, streams]"
+      },
+      {
+        "name": "Sample 2: Leading/trailing spaces and blank sentence",
+        "inputDisplay": "[\"   \", \"  Filter, Map, Reduce  \"]",
+        "input": [["   ", "  Filter, Map, Reduce  "]],
+        "expectedDisplay": "[filter, map, reduce]"
+      }
+    ],
+    "hidden_tests": [
+      {
+        "name": "Hidden 1: Empty sentence list",
+        "inputDisplay": "[]",
+        "input": [[]],
+        "expectedDisplay": "[]"
+      },
+      {
+        "name": "Hidden 2: Single word repeated in different cases",
+        "inputDisplay": "[\"JDK jdk Jdk\"]",
+        "input": [["JDK jdk Jdk"]],
+        "expectedDisplay": "[jdk]"
+      },
+      {
+        "name": "Hidden 3: Only punctuation across sentences",
+        "inputDisplay": "[\"---\", \"!!! ???\"]",
+        "input": [["---", "!!! ???"]],
+        "expectedDisplay": "[]"
+      }
+    ],
+    "reference_solution": "public static List<String> uniqueWordsFromSentences(List<String> sentences) {\n    return sentences.stream()\n        .filter(Objects::nonNull)\n        .flatMap(s -> Arrays.stream(s.toLowerCase().split(\"[^a-z0-9]+\")))\n        .filter(w -> !w.isEmpty())\n        .distinct()\n        .sorted()\n        .toList();\n}",
+    "complexity_note": "Time: O(C + U log U) where C is total characters and U is unique words. Space: O(U)."
+  },
+  {
+    "id": "invert-skill-to-employees",
+    "title": "Reverse Index: Skill to Sorted Employee Names",
+    "category": "FLATMAP",
+    "difficulty": "HARD",
+    "description": "Given a `List<Employee>`, build an inverted index `Map<String, List<String>>` mapping each skill (sorted alphabetically via `TreeMap`, case-sensitive) to a sorted `List<String>` of distinct employee names who hold that skill.",
+    "method_signature": "public static Map<String, List<String>> employeesBySkill(List<Employee> employees)",
+    "setup_code": "record Employee(String name, String department, double salary, List<String> skills) {}",
+    "hint": "flatMap + Map.entry + Collectors.groupingBy + TreeMap + Collectors.mapping + TreeSet",
+    "harness_config": {
+      "methodName": "employeesBySkill",
+      "paramTypes": ["List<Employee>"],
+      "returnType": "Map<String, List<String>>",
+      "orderSensitive": true,
+      "customInputExample": "[{\"name\":\"Zoe\",\"department\":\"Eng\",\"salary\":120000,\"skills\":[\"Java\",\"SQL\"]},{\"name\":\"Alice\",\"department\":\"Eng\",\"salary\":130000,\"skills\":[\"Java\",\"Go\"]}]"
+    },
+    "sample_tests": [
+      {
+        "name": "Sample 1: Invert skills to sorted employee lists",
+        "inputDisplay": "[Zoe:[Java, SQL], Alice:[Java, Go]]",
+        "input": [[
+          { "name": "Zoe", "department": "Eng", "salary": 120000, "skills": ["Java", "SQL"] },
+          { "name": "Alice", "department": "Eng", "salary": 130000, "skills": ["Java", "Go"] }
+        ]],
+        "expectedDisplay": "{Go=[Alice], Java=[Alice, Zoe], SQL=[Zoe]}"
+      },
+      {
+        "name": "Sample 2: Deduplicate repeated skills on same employee",
+        "inputDisplay": "[Bob:[Docker, Docker], Amy:[Docker]]",
+        "input": [[
+          { "name": "Bob", "department": "Ops", "salary": 100000, "skills": ["Docker", "Docker"] },
+          { "name": "Amy", "department": "Ops", "salary": 110000, "skills": ["Docker"] }
+        ]],
+        "expectedDisplay": "{Docker=[Amy, Bob]}"
+      }
+    ],
+    "hidden_tests": [
+      {
+        "name": "Hidden 1: Empty employee list",
+        "inputDisplay": "[]",
+        "input": [[]],
+        "expectedDisplay": "{}"
+      },
+      {
+        "name": "Hidden 2: Employee with empty skills",
+        "inputDisplay": "[Solo:[]]",
+        "input": [[
+          { "name": "Solo", "department": "HR", "salary": 85000, "skills": [] }
+        ]],
+        "expectedDisplay": "{}"
+      },
+      {
+        "name": "Hidden 3: Multiple shared skills reversed order",
+        "inputDisplay": "[Dan:[Rust, AWS], Ben:[AWS, Rust], Cara:[AWS]]",
+        "input": [[
+          { "name": "Dan", "department": "Eng", "salary": 120000, "skills": ["Rust", "AWS"] },
+          { "name": "Ben", "department": "Eng", "salary": 120000, "skills": ["AWS", "Rust"] },
+          { "name": "Cara", "department": "Eng", "salary": 120000, "skills": ["AWS"] }
+        ]],
+        "expectedDisplay": "{AWS=[Ben, Cara, Dan], Rust=[Ben, Dan]}"
+      }
+    ],
+    "reference_solution": "public static Map<String, List<String>> employeesBySkill(List<Employee> employees) {\n    return employees.stream()\n        .flatMap(e -> e.skills().stream()\n            .distinct()\n            .map(skill -> Map.entry(skill, e.name())))\n        .collect(Collectors.groupingBy(\n            Map.Entry::getKey,\n            TreeMap::new,\n            Collectors.mapping(\n                Map.Entry::getValue,\n                Collectors.collectingAndThen(\n                    Collectors.toCollection(TreeSet::new),\n                    ArrayList::new\n                )\n            )\n        ));\n}",
+    "complexity_note": "Time: O(S log U + S log E) where S is total skill entries, U is unique skills, and E is employees per skill. Space: O(S)."
   }
 ]

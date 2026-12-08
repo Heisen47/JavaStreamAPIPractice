@@ -19,7 +19,7 @@ npx vercel dev
 # 1. Install dependencies (server + client)
 npm run install:all
 
-# 2. Verify local JDK & all 15 seeded Stream problems (optional)
+# 2. Verify local JDK & all 25 seeded Stream problems (optional)
 npm run verify:problems
 
 # 3. Terminal 1 — Start Express + SQLite + Local JDK backend (port 4000)

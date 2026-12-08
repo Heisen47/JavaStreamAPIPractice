@@ -251,6 +251,24 @@ function toJavaExpression(value, paramType) {
       return `new ArrayList<Integer>(Arrays.asList(${elems}))`;
     }
 
+    case 'List<List<Integer>>': {
+      if (!Array.isArray(value)) {
+        throw new Error('Expected JSON 2D array for List<List<Integer>>');
+      }
+      if (value.length === 0) return 'new ArrayList<List<Integer>>()';
+      const rows = value.map((row) => toJavaExpression(row, 'List<Integer>')).join(', ');
+      return `new ArrayList<List<Integer>>(Arrays.asList(${rows}))`;
+    }
+
+    case 'List<List<String>>': {
+      if (!Array.isArray(value)) {
+        throw new Error('Expected JSON 2D array for List<List<String>>');
+      }
+      if (value.length === 0) return 'new ArrayList<List<String>>()';
+      const rows = value.map((row) => toJavaExpression(row, 'List<String>')).join(', ');
+      return `new ArrayList<List<String>>(Arrays.asList(${rows}))`;
+    }
+
     case 'List<Employee>': {
       if (!Array.isArray(value)) {
         throw new Error('Expected JSON array of Employee objects for List<Employee>');
