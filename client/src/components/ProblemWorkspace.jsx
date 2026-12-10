@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Ban,
+  BookOpen,
   CalendarClock,
   CheckCircle2,
   Eye,
@@ -111,6 +112,7 @@ export default function ProblemWorkspace({
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [timerPaused, setTimerPaused] = useState(false);
   const [showHint, setShowHint] = useState(false);
+  const [showAnswer, setShowAnswer] = useState(false);
   const [usedHint, setUsedHint] = useState(false);
 
   const [consoleTab, setConsoleTab] = useState('results');
@@ -121,8 +123,9 @@ export default function ProblemWorkspace({
   const [customInput, setCustomInput] = useState(problem.custom_input_example || '');
   const [customExpected, setCustomExpected] = useState('');
 
+  const alreadySolved = (problem.progress?.repetitions ?? 0) > 0;
   const [revealedSolution, setRevealedSolution] = useState(
-    problem.reference_solution
+    alreadySolved && problem.reference_solution
       ? {
           baseCode: problem.reference_solution,
           twistCode: problem.twist?.reference_solution || null,
@@ -155,14 +158,16 @@ export default function ProblemWorkspace({
     setElapsedSeconds(0);
     setTimerPaused(false);
     setShowHint(false);
+    setShowAnswer(false);
     setUsedHint(false);
     setExecutionResult(null);
     setLastActionMode(null);
     setConsoleTab('results');
     setCustomInput(problem.custom_input_example || '');
     setCustomExpected('');
+    const solvedBefore = (problem.progress?.repetitions ?? 0) > 0;
     setRevealedSolution(
-      problem.reference_solution
+      solvedBefore && problem.reference_solution
         ? {
             baseCode: problem.reference_solution,
             twistCode: problem.twist?.reference_solution || null,
@@ -253,6 +258,7 @@ export default function ProblemWorkspace({
         setStage('twist');
         setViewingPromptStage('twist');
         setShowHint(false);
+        setShowAnswer(false);
         return;
       }
 
@@ -307,6 +313,11 @@ export default function ProblemWorkspace({
     setShowHint((prev) => !prev);
   }
 
+  function handleToggleAnswer() {
+    if (!showAnswer) setUsedHint(true);
+    setShowAnswer((prev) => !prev);
+  }
+
   function handleResetCode() {
     setCode(problem.starter_code);
     try {
@@ -322,6 +333,9 @@ export default function ProblemWorkspace({
     ? problem.twist.hidden_test_count
     : problem.hidden_test_count;
   const activeHint = isViewingTwist ? problem.twist.hint : problem.hint;
+  const activeAnswer = isViewingTwist
+    ? problem.twist.reference_solution
+    : problem.reference_solution;
   const activeBannedOps = stage === 'twist' && hasTwist ? problem.twist.banned_operators || [] : [];
 
   return (
@@ -337,7 +351,10 @@ export default function ProblemWorkspace({
           <div className="mb-4 grid grid-cols-2 gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-well)] p-1">
             <button
               type="button"
-              onClick={() => setViewingPromptStage('base')}
+              onClick={() => {
+                setViewingPromptStage('base');
+                setShowAnswer(false);
+              }}
               className={`flex items-center justify-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-semibold transition-colors ${
                 viewingPromptStage === 'base'
                   ? 'bg-[var(--bg-surface)] text-[var(--ink-primary)] ring-1 ring-[var(--border-hairline)]'
@@ -358,7 +375,12 @@ export default function ProblemWorkspace({
             <button
               type="button"
               disabled={!basePassed}
-              onClick={() => basePassed && setViewingPromptStage('twist')}
+              onClick={() => {
+                if (basePassed) {
+                  setViewingPromptStage('twist');
+                  setShowAnswer(false);
+                }
+              }}
               className={`flex items-center justify-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-55 ${
                 viewingPromptStage === 'twist'
                   ? 'bg-[var(--bg-surface)] text-[var(--ink-primary)] ring-1 ring-[var(--border-hairline)]'
@@ -529,32 +551,78 @@ export default function ProblemWorkspace({
           </div>
         )}
 
-        {/* Operation Hint Toggle Outside Editor */}
-        <div className="paper-well mb-6 rounded-lg p-3.5">
-          <div className="flex items-center justify-between gap-2">
+        {/* Hint & Study Answer Toggles Outside Editor (works for both Base & Twist) */}
+        <div className="paper-well mb-6 space-y-2.5 rounded-lg p-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-xs font-medium text-[var(--ink-primary)]">
               <Lightbulb className="h-3.5 w-3.5" style={{ color: 'var(--accent-amber)' }} />
-              <span>{isViewingTwist ? 'Twist Operation Hint' : 'Stream Operation Hint'}</span>
-              <span className="text-[11px] text-[var(--ink-muted)]">(name only)</span>
+              <span>{isViewingTwist ? 'Twist Study Aid' : 'Base Study Aid'}</span>
+              <span className="text-[11px] text-[var(--ink-muted)]">(hint or full answer)</span>
             </div>
-            <button
-              type="button"
-              onClick={handleToggleHint}
-              className="inline-flex items-center gap-1 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1 text-[11px] font-semibold text-[var(--ink-primary)] transition hover:border-[var(--border-strong)]"
-            >
-              {showHint ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
-              {showHint ? 'Hide' : 'Reveal'}
-            </button>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={handleToggleHint}
+                className="inline-flex items-center gap-1 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1 text-[11px] font-semibold text-[var(--ink-primary)] transition hover:border-[var(--border-strong)]"
+              >
+                {showHint ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
+                {showHint ? 'Hide Hint' : 'Hint'}
+              </button>
+              {activeAnswer && (
+                <button
+                  type="button"
+                  onClick={handleToggleAnswer}
+                  className="inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-[11px] font-semibold transition"
+                  style={{
+                    borderColor: 'var(--accent-cobalt-border)',
+                    backgroundColor: showAnswer ? 'var(--accent-cobalt-soft)' : 'var(--bg-surface)',
+                    color: 'var(--accent-cobalt)',
+                  }}
+                >
+                  <BookOpen className="h-3 w-3" />
+                  {showAnswer ? 'Hide Answer' : 'Reveal Answer'}
+                </button>
+              )}
+            </div>
           </div>
+
           {showHint && (
             <div
-              className="mt-2.5 rounded-md border bg-[var(--bg-surface)] px-3 py-2 font-mono text-xs font-medium"
+              className="rounded-md border bg-[var(--bg-surface)] px-3 py-2 font-mono text-xs font-medium"
               style={{
                 borderColor: 'var(--accent-amber-border)',
                 color: 'var(--accent-amber)',
               }}
             >
+              <span className="mr-1.5 text-[10px] uppercase tracking-wider opacity-75">
+                Operators:
+              </span>
               {activeHint}
+            </div>
+          )}
+
+          {showAnswer && activeAnswer && (
+            <div
+              className="rounded-md border bg-[var(--bg-surface)] p-3"
+              style={{ borderColor: 'var(--accent-cobalt-border)' }}
+            >
+              <div className="mb-1.5 flex items-center justify-between text-[10.5px] font-semibold uppercase tracking-[0.06em]">
+                <span style={{ color: 'var(--accent-cobalt)' }}>
+                  {isViewingTwist ? 'Twist Reference Answer' : 'Base Reference Answer'}
+                </span>
+                <span className="font-normal normal-case tracking-normal text-[var(--ink-muted)]">
+                  Read, close, then type from memory
+                </span>
+              </div>
+              <pre className="overflow-x-auto rounded border border-[var(--border-hairline)] bg-[var(--bg-well)] p-2.5 font-mono text-xs text-[var(--ink-primary)]">
+                {activeAnswer}
+              </pre>
+              {problem.complexity_note && !isViewingTwist && (
+                <p className="mt-2 text-[11.5px] leading-relaxed text-[var(--ink-secondary)]">
+                  <strong className="text-[var(--ink-primary)]">Complexity:</strong>{' '}
+                  {problem.complexity_note}
+                </p>
+              )}
             </div>
           )}
         </div>

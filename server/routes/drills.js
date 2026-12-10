@@ -20,7 +20,6 @@ function buildStarterCode(problem) {
 export function serializeProblemForClient(row, progressRow) {
   const hydrated = hydrateProblemRow(row);
   const masteryStatus = getMasteryStatus(progressRow);
-  const alreadySolved = (progressRow?.repetitions ?? 0) > 0;
 
   return {
     id: hydrated.id,
@@ -40,8 +39,8 @@ export function serializeProblemForClient(row, progressRow) {
     hidden_test_count: hydrated.hidden_tests.length,
     custom_input_example: hydrated.harness_config.customInputExample,
     param_types: hydrated.harness_config.paramTypes,
-    reference_solution: alreadySolved ? hydrated.reference_solution : null,
-    complexity_note: alreadySolved ? hydrated.complexity_note : null,
+    reference_solution: hydrated.reference_solution,
+    complexity_note: hydrated.complexity_note,
     twist: hydrated.twist
       ? {
           title: hydrated.twist.title,
@@ -55,7 +54,7 @@ export function serializeProblemForClient(row, progressRow) {
             expectedDisplay: t.expectedDisplay,
           })),
           hidden_test_count: hydrated.twist.hidden_tests.length,
-          reference_solution: alreadySolved ? hydrated.twist.reference_solution : null,
+          reference_solution: hydrated.twist.reference_solution,
         }
       : null,
     mastery_status: masteryStatus,
